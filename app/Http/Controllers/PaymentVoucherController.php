@@ -58,6 +58,7 @@ class PaymentVoucherController extends Controller
             'amount'          => 'required|numeric|min:0.01',
             'payment_method'  => 'required|in:Cash,Cheque,Bank Transfer,Mobile Money',
             'cheque_number'   => 'nullable|string|max:50',
+            'paper_voucher_no' => 'nullable|string|max:30',
             'notes'           => 'nullable|string',
         ]);
 
@@ -96,13 +97,19 @@ class PaymentVoucherController extends Controller
             'amount'          => 'required|numeric|min:0.01',
             'payment_method'  => 'required|in:Cash,Cheque,Bank Transfer,Mobile Money',
             'cheque_number'   => 'nullable|string|max:50',
+            'paper_voucher_no' => 'nullable|string|max:30',
             'notes'           => 'nullable|string',
         ]);
 
         $voucher->update($validated);
 
+        // Adding or correcting only the paper voucher number touches no money, so the
+        // posted transaction (which may have been corrected in Finance) is left as it is.
+        $changed = array_diff(array_keys($voucher->getChanges()), ['updated_at']);
+        $onlyPaperNo = array_values($changed) === ['paper_voucher_no'];
+
         // If this voucher was paid, keep its transaction + ledger posting in sync
-        if ($voucher->status === 'Paid' && $voucher->transaction_id) {
+        if (! $onlyPaperNo && $voucher->status === 'Paid' && $voucher->transaction_id) {
             $txn = \App\Models\Transaction::find($voucher->transaction_id);
             if ($txn) {
                 $txn->update([

@@ -21,6 +21,9 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px;">
             <div><div style="font-size:12px;color:#94a3b8;">Date</div><div style="font-weight:600;">{{ $voucher->voucher_date->format('M d, Y') }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Payee</div><div style="font-weight:600;">{{ $voucher->payee }}</div></div>
+            @if($voucher->paper_voucher_no)
+            <div style="grid-column:span 2;"><div style="font-size:12px;color:#94a3b8;">Paper voucher no.</div><div style="font-weight:600;">{{ $voucher->paper_voucher_no }}</div></div>
+            @endif
             <div style="grid-column:span 2;"><div style="font-size:12px;color:#94a3b8;">Purpose</div><div style="font-weight:600;">{{ $voucher->description }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Category</div><div style="font-weight:600;">{{ $voucher->category }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Amount</div><div style="font-weight:800;font-size:18px;color:#16a34a;">GHS {{ number_format($voucher->amount, 2) }}</div></div>

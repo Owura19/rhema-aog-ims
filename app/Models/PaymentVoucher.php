@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class PaymentVoucher extends Model
 {
     protected $fillable = [
-        'voucher_no', 'voucher_date', 'payee', 'description',
+        'voucher_no', 'paper_voucher_no', 'voucher_date', 'payee', 'description',
         'category', 'account_id', 'cash_account_id',
         'amount', 'payment_method', 'cheque_number',
         'status',
