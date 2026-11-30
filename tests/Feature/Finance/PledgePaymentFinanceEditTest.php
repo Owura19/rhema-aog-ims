@@ -4,6 +4,7 @@ namespace Tests\Feature\Finance;
 
 use App\Models\Account;
 use App\Models\Harvest;
+use App\Models\JournalLine;
 use App\Models\Member;
 use App\Models\Pledge;
 use App\Models\PledgePayment;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Editing a pledge payment's transaction in Finance must not take the money off the pledge. */
@@ -59,12 +61,19 @@ class PledgePaymentFinanceEditTest extends TestCase
         return $payment;
     }
 
-    /** Saves the Finance edit form as it is prefilled, with the given changes. */
+    /** Saves the Finance edit form with the given changes, and expects it to be accepted. */
     private function edit(Transaction $transaction, array $changes): TestResponse
+    {
+        return $this->submit($transaction, $changes)
+            ->assertSessionHasNoErrors()->assertRedirect(route('finance.show', $transaction));
+    }
+
+    /** Submits the Finance edit form as it is prefilled, with the given changes. */
+    private function submit(Transaction $transaction, array $changes): TestResponse
     {
         $transaction = $transaction->fresh();
 
-        return $this->actingAs($this->admin)->put(route('finance.update', $transaction), $changes + [
+        return $this->actingAs($this->admin)->from(route('finance.edit', $transaction))->put(route('finance.update', $transaction), $changes + [
             'member_id'         => (string) $transaction->member_id,
             'payer_name'        => $transaction->payer_name,
             'church_service_id' => '',
@@ -77,7 +86,7 @@ class PledgePaymentFinanceEditTest extends TestCase
             'payment_method'    => $transaction->payment_method,
             'status'            => $transaction->status,
             'description'       => $transaction->description,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('finance.show', $transaction));
+        ]);
     }
 
     /** @return array{linked: bool, paid: float, balance: float} */
@@ -113,11 +122,7 @@ class PledgePaymentFinanceEditTest extends TestCase
         $this->assertSame(['linked' => true, 'paid' => 200.0, 'balance' => 300.0], $this->state($payment, $pledge));
     }
 
-    /**
-     * The link survives an amount change. The pledge payment's own amount does NOT follow the
-     * transaction: this records how it behaves today, not necessarily how it should.
-     */
-    public function test_changing_the_amount_in_finance_keeps_the_link(): void
+    public function test_an_amount_change_in_finance_follows_to_the_pledge(): void
     {
         $pledge = $this->pledge('Building Project');
         $payment = $this->payment($pledge);
@@ -125,8 +130,63 @@ class PledgePaymentFinanceEditTest extends TestCase
         $this->edit($payment->transaction, ['amount' => '250.00']);
 
         $this->assertSame('250.00', $payment->transaction->fresh()->amount);
+        $this->assertSame('250.00', $payment->fresh()->amount);
+        $this->assertSame(['linked' => true, 'paid' => 250.0, 'balance' => 250.0], $this->state($payment, $pledge));
+
+        // Paying it off, and back again, moves the pledge's status with it.
+        $this->edit($payment->transaction, ['amount' => '500.00']);
+        $this->assertSame([0.0, 'Fulfilled'], [$pledge->fresh()->balance, $pledge->fresh()->status]);
+        $this->edit($payment->transaction, ['amount' => '100.00']);
+        $this->assertSame([400.0, 'Active'], [$pledge->fresh()->balance, $pledge->fresh()->status]);
+    }
+
+    public function test_date_and_payment_method_follow_to_the_pledge_payment(): void
+    {
+        $pledge = $this->pledge('Building Project');
+        $payment = $this->payment($pledge);
+
+        $this->edit($payment->transaction, ['transaction_date' => '2026-11-14', 'payment_method' => 'Mobile Money']);
+
+        $payment = $payment->fresh();
+        $this->assertSame(['2026-11-14', 'Mobile Money', '200.00'],
+            [$payment->payment_date->toDateString(), $payment->payment_method, $payment->amount]);
         $this->assertSame(['linked' => true, 'paid' => 200.0, 'balance' => 300.0], $this->state($payment, $pledge));
-        $this->assertSame('200.00', $payment->fresh()->amount);
+    }
+
+    public static function refusedChanges(): array
+    {
+        return [
+            'cancelled' => [['status' => 'Cancelled']],
+            'pending'   => [['status' => 'Pending']],
+            'type'      => [['type' => 'Tithe']],
+            'category'  => [['category' => 'Expense']],
+        ];
+    }
+
+    #[DataProvider('refusedChanges')]
+    public function test_status_type_and_category_changes_are_refused_and_nothing_is_saved(array $change): void
+    {
+        $pledge = $this->pledge('Building Project');
+        $payment = $this->payment($pledge);
+        $snapshot = fn () => [
+            $payment->transaction->fresh()->only(['type', 'category', 'status', 'amount', 'description', 'payment_method']),
+            $payment->fresh()->only(['amount', 'payment_method']),
+            JournalLine::orderBy('id')->get(['account_id', 'debit', 'credit'])->toArray(),
+        ];
+        $before = $snapshot();
+
+        // Other edits sent along with it must not be saved either.
+        $this->submit($payment->transaction, $change + ['amount' => '999.00', 'description' => 'Should not be saved', 'payment_method' => 'Cheque'])
+            ->assertRedirect(route('finance.edit', $payment->transaction))
+            ->assertSessionHasErrors('pledge_payment');
+
+        $this->assertSame($before, $snapshot());
+        $this->assertSame(['linked' => true, 'paid' => 200.0, 'balance' => 300.0], $this->state($payment, $pledge));
+
+        // Staff see why, on the edit page they are sent back to.
+        $this->followingRedirects()->submit($payment->transaction, $change)->assertOk()
+            ->assertSee("This is a payment on pledge {$pledge->reference}")
+            ->assertSee('delete the payment from the pledge page instead');
     }
 
     public function test_a_harvest_transaction_still_links_and_unlinks_as_before(): void
