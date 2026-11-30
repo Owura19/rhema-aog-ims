@@ -128,9 +128,9 @@ class WeeklyReportScreenTest extends TestCase
 
         $this->assertSame(
             'ASSEMBLIES OF GOD, GHANA RHEMA ASSEMBLY, ATONSU CENTRAL STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS '
-            . 'For the week ending 11th October, 2026 GHS '
-            . 'RECEIPTS Tithes 1,234.50 Main Offertory 200.00 Child Dedication 15.25 TOTAL RECEIPTS 1,449.75 '
-            . 'PAYMENTS Repairs & Maintenance 300.75 Welfare 40.00 TOTAL PAYMENTS 340.75 '
+            . 'For the week ending 11th October, 2026 NOTES GHS '
+            . 'RECEIPTS Tithes N1 1,234.50 Main Offertory N2 200.00 Child Dedication N3 15.25 TOTAL RECEIPTS 1,449.75 '
+            . 'PAYMENTS Repairs & Maintenance N4 300.75 Welfare N5 40.00 TOTAL PAYMENTS 340.75 '
             . 'CASH & CASH EQUIVALENT 1,109.00',
             trim(preg_replace('/^id="weekly-returns">\s*/', '', $this->page1($response))),
         );

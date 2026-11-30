@@ -27,8 +27,8 @@ class WeeklyReport
     /**
      * @return array{
      *     from: string, to: string,
-     *     receipts: list<array{key: ?string, label: string, amount: float, rows: list<array>}>,
-     *     payments: list<array{key: ?string, label: string, amount: float, rows: list<array>}>,
+     *     receipts: list<array{note: string, key: ?string, label: string, amount: float, breakdown: list<array>, rows: list<array>}>,
+     *     payments: list<array{note: string, key: ?string, label: string, amount: float, breakdown: list<array>, rows: list<array>}>,
      *     total_receipts: float, total_payments: float, balance: float,
      *     tithe: array{total: float, eighty: float, twenty: float},
      *     checks: array{no_ledger_entry: list<array>, income_on_expense_account: list<array>, payments_on_income_account: list<array>, outside_accounts: list<array>}
@@ -107,6 +107,10 @@ class WeeklyReport
 
         $receipts = $this->lines('receipts', 'Income', $moved['receipts'], $accounts);
         $payments = $this->lines('payments', 'Expense', $moved['payments'], $accounts);
+
+        // Notes are numbered through the page in the order the lines are printed.
+        $receipts = $this->numbered($receipts, 1);
+        $payments = $this->numbered($payments, count($receipts) + 1);
 
         $totalIn = $this->total($receipts);
         $totalOut = $this->total($payments);
@@ -202,7 +206,8 @@ class WeeklyReport
                 unset($moved[$id]);
             }
             if ($rows) {
-                $lines[] = $this->line($line['key'], $line['label'], $rows);
+                // A line made of several accounts also shows what each one came to.
+                $lines[] = $this->line($line['key'], $line['label'], $rows, count($line['codes'] ?? []) > 1);
             }
         }
 
@@ -213,11 +218,21 @@ class WeeklyReport
         return $lines;
     }
 
-    private function line(?string $key, string $label, array $rows): array
+    private function line(?string $key, string $label, array $rows, bool $split = false): array
     {
-        $rows = collect($rows)->sortBy([['date', 'asc'], ['journal_entry_id', 'asc']])->values()->all();
+        $rows = collect($rows)->sortBy([['date', 'asc'], ['journal_entry_id', 'asc']])->values();
 
-        return ['key' => $key, 'label' => $label, 'amount' => $this->cedis($this->total($rows)), 'rows' => $rows];
+        $breakdown = ! $split ? [] : $rows->groupBy('account_code')->sortKeys()
+            ->map(fn (Collection $of) => ['account_code' => $of[0]['account_code'], 'account_name' => $of[0]['account_name'], 'amount' => $this->cedis($this->total($of->all()))])
+            ->values()->all();
+
+        return ['key' => $key, 'label' => $label, 'amount' => $this->cedis($this->total($rows->all())), 'breakdown' => $breakdown, 'rows' => $rows->all()];
+    }
+
+    /** Each line with its note number: N1, N2 and so on, from $first. */
+    private function numbered(array $lines, int $first): array
+    {
+        return array_map(fn (array $line, int $i) => ['note' => 'N' . ($first + $i)] + $line, $lines, array_keys($lines));
     }
 
     /** Sum of the items' amounts, in pesewas. */

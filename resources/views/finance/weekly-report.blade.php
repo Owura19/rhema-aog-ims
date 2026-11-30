@@ -137,32 +137,81 @@
 
             <table style="width:100%; border-collapse:collapse; font-size:14px;">
                 <thead>
-                    <tr><th></th><th style="text-align:right; padding:4px 0;">GHS</th></tr>
+                    <tr>
+                        <th></th>
+                        <th style="text-align:left; padding:4px 8px;">NOTES</th>
+                        <th style="text-align:right; padding:4px 0;">GHS</th>
+                    </tr>
                 </thead>
                 @foreach(['receipts' => ['RECEIPTS', 'TOTAL RECEIPTS', 'total_receipts'], 'payments' => ['PAYMENTS', 'TOTAL PAYMENTS', 'total_payments']] as $side => [$heading, $totalLabel, $totalKey])
                     <tbody data-side="{{ $side }}">
-                        <tr><td colspan="2" style="font-weight:800; padding:12px 0 6px;">{{ $heading }}</td></tr>
+                        <tr><td colspan="3" style="font-weight:800; padding:12px 0 6px;">{{ $heading }}</td></tr>
                         @forelse($report[$side] as $line)
                             <tr style="border-bottom:1px solid #f1f5f9;">
                                 <td style="padding:6px 8px 6px 0;">{{ $line['label'] }}</td>
+                                <td style="padding:6px 8px;"><a href="#note-{{ $line['note'] }}">{{ $line['note'] }}</a></td>
                                 <td class="money" style="text-align:right; padding:6px 0;">{{ $money($line['amount']) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="2" style="color:#94a3b8; padding:6px 0;">No {{ $side }} in this period.</td></tr>
+                            <tr><td colspan="3" style="color:#94a3b8; padding:6px 0;">No {{ $side }} in this period.</td></tr>
                         @endforelse
                         <tr style="border-top:2px solid #1a3c5e; font-weight:800;">
-                            <td style="padding:8px 8px 8px 0;">{{ $totalLabel }}</td>
+                            <td colspan="2" style="padding:8px 8px 8px 0;">{{ $totalLabel }}</td>
                             <td class="money" style="text-align:right; padding:8px 0;">{{ $money($report[$totalKey]) }}</td>
                         </tr>
                     </tbody>
                 @endforeach
                 <tfoot>
                     <tr style="border-top:3px double #1a3c5e; border-bottom:3px double #1a3c5e; font-weight:800;">
-                        <td style="padding:10px 8px 10px 0;">CASH &amp; CASH EQUIVALENT</td>
+                        <td colspan="2" style="padding:10px 8px 10px 0;">CASH &amp; CASH EQUIVALENT</td>
                         <td class="money" style="text-align:right; padding:10px 0; color:{{ $report['balance'] < 0 ? '#dc2626' : '#1a3c5e' }};">{{ $money($report['balance']) }}</td>
                     </tr>
                 </tfoot>
             </table>
+        </div>
+    </div>
+
+    <!-- Page 2: Notes to Weekly Returns -->
+    <div class="card" id="weekly-notes" style="margin-top:20px;">
+        <div class="card-body">
+            <div style="text-align:center; border-bottom:2px solid #1a3c5e; padding-bottom:14px; margin-bottom:6px; color:#1a3c5e;">
+                <div style="font-size:15px; font-weight:800;">NOTES TO WEEKLY RETURNS</div>
+                <div style="font-size:14px; margin-top:4px;">{{ $title }}</div>
+            </div>
+
+            @foreach(['receipts' => 'Giver', 'payments' => 'Paid to'] as $side => $who)
+                @foreach($report[$side] as $line)
+                    <section id="note-{{ $line['note'] }}" data-note="{{ $line['note'] }}" style="margin-top:22px;">
+                        <div style="font-weight:800; color:#1a3c5e; text-transform:uppercase; margin-bottom:6px;">{{ $line['note'] }} &nbsp;{{ $line['label'] }}</div>
+
+                        @if($line['key'] === 'tithes')
+                            {{-- As in the workbook: the split and the total. The entries open on request. --}}
+                            <table style="width:100%; border-collapse:collapse; font-size:14px;">
+                                <tr><td style="padding:5px 0;">80%</td><td class="money" style="text-align:right;">{{ $money($report['tithe']['eighty']) }}</td></tr>
+                                <tr><td style="padding:5px 0;">20%</td><td class="money" style="text-align:right;">{{ $money($report['tithe']['twenty']) }}</td></tr>
+                                <tr style="border-top:2px solid #1a3c5e; font-weight:800;"><td style="padding:7px 0;">TOTAL</td><td class="money" style="text-align:right;">{{ $money($report['tithe']['total']) }}</td></tr>
+                            </table>
+                            <details style="margin-top:6px;">
+                                <summary style="cursor:pointer; font-size:13px; color:#2563eb;">Show the entries ({{ count($line['rows']) }})</summary>
+                                @include('finance.partials.weekly-note-entries', ['rows' => $line['rows'], 'who' => $who, 'total' => null])
+                            </details>
+                        @else
+                            @if($line['breakdown'])
+                                <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:8px;">
+                                    @foreach($line['breakdown'] as $part)
+                                        <tr><td style="padding:4px 0;">{{ $part['account_name'] }}</td><td class="money" style="text-align:right;">{{ $money($part['amount']) }}</td></tr>
+                                    @endforeach
+                                </table>
+                            @endif
+                            @include('finance.partials.weekly-note-entries', ['rows' => $line['rows'], 'who' => $who, 'total' => $line['amount']])
+                        @endif
+                    </section>
+                @endforeach
+            @endforeach
+
+            @if(! $report['receipts'] && ! $report['payments'])
+                <p style="color:#94a3b8; text-align:center; padding:20px 0;">No entries in this period, so there are no notes.</p>
+            @endif
         </div>
     </div>
 
