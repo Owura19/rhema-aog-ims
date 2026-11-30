@@ -11,7 +11,6 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * The figures of the weekly financial report, read from the ledger. Read-only.
@@ -32,7 +31,7 @@ class WeeklyReport
      *     payments: list<array{key: ?string, label: string, amount: float, rows: list<array>}>,
      *     total_receipts: float, total_payments: float, balance: float,
      *     tithe: array{total: float, eighty: float, twenty: float},
-     *     checks: array{no_ledger_entry: list<array>, income_on_expense_account: list<array>, outside_accounts: list<array>}
+     *     checks: array{no_ledger_entry: list<array>, income_on_expense_account: list<array>, payments_on_income_account: list<array>, outside_accounts: list<array>}
      * }
      */
     public function build(DateTimeInterface|string $from, DateTimeInterface|string $to): array
@@ -59,7 +58,8 @@ class WeeklyReport
         $vouchers = PaymentVoucher::whereIn('transaction_id', $transactions->keys())->pluck('voucher_no', 'transaction_id');
 
         $moved = ['receipts' => [], 'payments' => []];   // side => account id => detail rows
-        $outside = [];                                    // account id => money in/out, in pesewas
+        $outside = [];                                    // account id => entry id => money in/out, in pesewas
+        $expected = array_merge(config('weekly_report.church_accounts'), config('weekly_report.unchecked_cash_accounts'));
 
         foreach ($entries as $entry) {
             [$cashLines, $otherLines] = $entry->lines->partition(fn ($l) => isset($cash[$l->account_id]));
@@ -69,11 +69,10 @@ class WeeklyReport
 
             foreach ($cashLines as $line) {
                 $account = $accounts[$line->account_id];
-                if (! in_array($account->code, config('weekly_report.church_accounts'), true)) {
-                    $outside[$account->id] ??= ['in' => 0, 'out' => 0, 'entries' => []];
-                    $outside[$account->id]['in'] += $this->pesewas($line->debit);
-                    $outside[$account->id]['out'] += $this->pesewas($line->credit);
-                    $outside[$account->id]['entries'][$entry->id] = true;
+                if (! in_array($account->code, $expected, true)) {
+                    $outside[$account->id][$entry->id] ??= ['entry' => $entry, 'in' => 0, 'out' => 0];
+                    $outside[$account->id][$entry->id]['in'] += $this->pesewas($line->debit);
+                    $outside[$account->id][$entry->id]['out'] += $this->pesewas($line->credit);
                 }
             }
 
@@ -92,7 +91,9 @@ class WeeklyReport
 
                 $moved[$net > 0 ? 'receipts' : 'payments'][$account->id][] = [
                     'date'             => $entry->entry_date->toDateString(),
+                    'reference'        => $tx?->reference ?? $entry->reference,
                     'description'      => $tx?->description ?: $entry->description,
+                    'source_type'      => $entry->source_type,
                     'voucher_no'       => $tx ? $vouchers->get($tx->id) : null,
                     'giver'            => $tx?->member?->full_name ?: $tx?->payer_name,
                     'amount'           => $this->cedis(abs($net)),
@@ -124,9 +125,10 @@ class WeeklyReport
             // The 80% share is what is left after the 20%, so the two always add up.
             'tithe'          => ['total' => $this->cedis($tithe), 'eighty' => $this->cedis($tithe - $twenty), 'twenty' => $this->cedis($twenty)],
             'checks'         => [
-                'no_ledger_entry'           => $this->withoutLedgerEntry($from, $to),
-                'income_on_expense_account' => $this->incomeOnExpenseAccounts($from, $to),
-                'outside_accounts'          => $this->outsideAccounts($outside, $accounts),
+                'no_ledger_entry'            => $this->withoutLedgerEntry($from, $to),
+                'income_on_expense_account'  => $this->incomeOnExpenseAccounts($from, $to),
+                'payments_on_income_account' => $this->paymentsOnIncomeAccounts($payments, $accounts),
+                'outside_accounts'           => $this->outsideAccounts($outside, $accounts, $transactions),
             ],
         ];
     }
@@ -136,7 +138,7 @@ class WeeklyReport
     {
         $code = config('weekly_report.cash_group_code');
         $group = $accounts->firstWhere('code', $code)
-            ?? throw new RuntimeException("The cash and bank group (account {$code}) does not exist.");
+            ?? throw new CashGroupMissing("The cash and bank group (account {$code}) does not exist.");
 
         $ids = [];
         $parents = [$group->id];
@@ -277,17 +279,49 @@ class WeeklyReport
         ];
     }
 
-    /** One row per cash or bank account outside the church's 11 that money went into or out of. */
-    private function outsideAccounts(array $outside, Collection $accounts): array
+    /** Money shown as paid out of an income account: usually an expense posted to the wrong account. */
+    private function paymentsOnIncomeAccounts(array $payments, Collection $accounts): array
+    {
+        $income = $accounts->where('type', 'Income')->pluck('code')->flip();
+
+        return collect($payments)->flatMap(fn (array $line) => $line['rows'])
+            ->filter(fn (array $row) => $income->has($row['account_code']))
+            ->sortBy([['date', 'asc'], ['journal_entry_id', 'asc']])
+            ->values()->all();
+    }
+
+    /**
+     * One row per cash or bank account, other than the church's 11 and those left unchecked,
+     * that money went into or out of, with the ledger entries that moved it.
+     */
+    private function outsideAccounts(array $outside, Collection $accounts, Collection $transactions): array
     {
         return $accounts->only(array_keys($outside))->sortBy('code')
-            ->map(fn (Account $a) => [
-                'account_code' => $a->code,
-                'account_name' => $a->name,
-                'money_in'     => $this->cedis($outside[$a->id]['in']),
-                'money_out'    => $this->cedis($outside[$a->id]['out']),
-                'entries'      => count($outside[$a->id]['entries']),
-            ])
+            ->map(function (Account $a) use ($outside, $transactions) {
+                $moves = $outside[$a->id];
+
+                return [
+                    'account_code' => $a->code,
+                    'account_name' => $a->name,
+                    'money_in'     => $this->cedis(array_sum(array_column($moves, 'in'))),
+                    'money_out'    => $this->cedis(array_sum(array_column($moves, 'out'))),
+                    'entries'      => array_values(array_map(function (array $move) use ($transactions) {
+                        $entry = $move['entry'];
+                        $tx = $transactions->get($this->transactionId($entry));
+
+                        return [
+                            'date'             => $entry->entry_date->toDateString(),
+                            'reference'        => $tx?->reference ?? $entry->reference,
+                            'description'      => $tx?->description ?: $entry->description,
+                            'source_type'      => $entry->source_type,
+                            'money_in'         => $this->cedis($move['in']),
+                            'money_out'        => $this->cedis($move['out']),
+                            'transaction_id'   => $tx?->id,
+                            'journal_entry_id' => $entry->id,
+                        ];
+                    }, $moves)),
+                ];
+            })
             ->values()->all();
     }
 }

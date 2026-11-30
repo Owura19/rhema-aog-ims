@@ -20,6 +20,12 @@ return [
     /* The church's 11 accounts, in the order of the "Bank deposits and balances" page. */
     'church_accounts' => ['1523', '1524', '1522', '1536', '1528', '1532', '1530', '1531', '1527', '1526', '1534'],
 
+    /* Other cash accounts that money is expected to pass through, so no warning: Cash on Hand. */
+    'unchecked_cash_accounts' => ['1100'],
+
+    /* The headings printed at the top of the report, above the title line. */
+    'headings' => ['ASSEMBLIES OF GOD, GHANA', 'RHEMA ASSEMBLY, ATONSU CENTRAL', 'STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS'],
+
     'receipts' => [
         ['key' => 'tithes', 'label' => 'Tithes', 'codes' => ['4200']],
         ['key' => 'main_offertory', 'label' => 'Main Offertory', 'codes' => ['4101', '4102', '4103']], // English, Twi, Joint

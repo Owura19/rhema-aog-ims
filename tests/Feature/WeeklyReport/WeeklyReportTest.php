@@ -293,7 +293,27 @@ class WeeklyReportTest extends TestCase
         $this->tx('5201', '10.00');
         $this->entry('1524', '1523', '5.00', 'bank_transfer');
 
-        $this->assertSame(['no_ledger_entry' => [], 'income_on_expense_account' => [], 'outside_accounts' => []], $this->report()['checks']);
+        $this->assertSame(
+            ['no_ledger_entry' => [], 'income_on_expense_account' => [], 'payments_on_income_account' => [], 'outside_accounts' => []],
+            $this->report()['checks'],
+        );
+    }
+
+    public function test_check_payments_recorded_on_income_accounts(): void
+    {
+        $wrong = $this->tx('4200', '15.00', more: ['category' => 'Expense', 'type' => 'Expense']);
+        $this->entry('4700', '1523', '2.00', 'manual');       // a journal paying money out of income
+        $this->tx('4200', '100.00');                          // a real tithe
+        $this->tx('5201', '10.00');                           // a real expense
+        $this->tx('4500', '8.00', '2026-10-12', more: ['category' => 'Expense']); // outside the week
+
+        $report = $this->report();
+        $found = $report['checks']['payments_on_income_account'];
+
+        $this->assertSame([['4200', 15.0, $wrong->id], ['4700', 2.0, null]], array_map(fn ($r) => [$r['account_code'], $r['amount'], $r['transaction_id']], $found));
+        $this->assertSame($wrong->reference, $found[0]['reference']);
+        $this->assertSame(['General Expenses' => 10.0, 'Tithe' => 15.0, 'Other Income' => 2.0], $this->amounts($report, 'payments'));
+        $this->assertSame(100.0, $report['total_receipts']);
     }
 
     public function test_check_confirmed_transactions_with_no_ledger_entry(): void
@@ -330,17 +350,24 @@ class WeeklyReportTest extends TestCase
 
     public function test_check_money_in_cash_or_bank_accounts_outside_the_church_accounts(): void
     {
-        $this->tx('4200', '100.00', cash: '1100');
-        $this->tx('5201', '10.00', cash: '1100');
-        $this->entry('1523', '1100', '60.00', 'bank_transfer');
-        $this->tx('4200', '5.00', cash: '1200');
+        $this->account('1521', 'Petty Cash', 'Asset', '1000');
+        $received = $this->tx('4200', '100.00', cash: '1200');
+        $this->tx('5201', '10.00', cash: '1200');
+        $this->entry('1523', '1200', '60.00', 'bank_transfer');
+        $this->tx('4200', '5.00', cash: '1521');
         $this->tx('4200', '1.00');                             // a church account: not reported
+        $this->tx('4200', '9.00', cash: '1100');               // Cash on Hand: expected, not reported
         $this->entry('1200', '3200', '800.00', 'manual');      // opening balance: not reported
 
-        $this->assertSame([
-            ['account_code' => '1100', 'account_name' => 'Cash on Hand', 'money_in' => 100.0, 'money_out' => 70.0, 'entries' => 3],
-            ['account_code' => '1200', 'account_name' => 'Bank Account', 'money_in' => 5.0, 'money_out' => 0.0, 'entries' => 1],
-        ], $this->report()['checks']['outside_accounts']);
+        $found = $this->report()['checks']['outside_accounts'];
+
+        $this->assertSame(
+            [['1200', 'Bank Account', 100.0, 70.0, 3], ['1521', 'Petty Cash', 5.0, 0.0, 1]],
+            array_map(fn ($a) => [$a['account_code'], $a['account_name'], $a['money_in'], $a['money_out'], count($a['entries'])], $found),
+        );
+        $first = $found[0]['entries'][0];
+        $this->assertSame(['2026-10-07', $received->reference, 100.0, 0.0, $received->id], [$first['date'], $first['reference'], $first['money_in'], $first['money_out'], $first['transaction_id']]);
+        $this->assertSame('bank_transfer', $found[0]['entries'][2]['source_type']);
     }
 
     public function test_building_the_report_changes_nothing(): void

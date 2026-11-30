@@ -408,6 +408,11 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/accounts/{account}/toggle', [\App\Http\Controllers\AccountController::class, 'toggleActive'])->name('accounts.toggle');
     });
 
+    // WEEKLY REPORT — 'view weekly report' (Super Admin, Finance Officer, Pastor)
+    Route::middleware('permission:view weekly report')->group(function () {
+        Route::get('/weekly-report', [\App\Http\Controllers\WeeklyReportController::class, 'show'])->name('finance.weekly-report');
+    });
+
     // Financial Reports
     Route::middleware('permission:view finance')->group(function () {
         Route::get('/financial-reports', [\App\Http\Controllers\FinancialReportController::class, 'hub'])->name('finance.reports-hub');
