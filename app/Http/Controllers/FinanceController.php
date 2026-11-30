@@ -398,6 +398,17 @@ class FinanceController extends Controller
                         . 'To cancel or remove it, delete the payment from the pledge page instead. Nothing was saved.']);
                 }
             }
+
+            // Who paid belongs to the pledge too. (Blank and missing are the same, and the form
+            // submission trims stray spaces: neither is a change.)
+            foreach (['member_id', 'payer_name'] as $field) {
+                if (array_key_exists($field, $validated)
+                    && \Illuminate\Support\Str::trim((string) $validated[$field]) !== \Illuminate\Support\Str::trim((string) $finance->{$field})) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['pledge_payment' => 'This is a payment on pledge '
+                        . ($pledgePayment->pledge?->reference ?? '(removed)') . ', so its member and payer name can\'t be changed here. '
+                        . 'Delete the payment from the pledge page instead and record it again for the right member. Nothing was saved.']);
+                }
+            }
         }
 
         [$harvest, $pledgeId] = $this->harvestTarget($request, $validated, $linker, $finance);

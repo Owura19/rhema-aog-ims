@@ -189,6 +189,57 @@ class PledgePaymentFinanceEditTest extends TestCase
             ->assertSee('delete the payment from the pledge page instead');
     }
 
+    public static function refusedPayerChanges(): array
+    {
+        return [
+            'another member'     => ['member_id', 'another'],
+            'member removed'     => ['member_id', ''],
+            'payer name changed' => ['payer_name', 'Someone Else'],
+            'payer name cleared' => ['payer_name', ''],
+        ];
+    }
+
+    #[DataProvider('refusedPayerChanges')]
+    public function test_member_and_payer_name_changes_are_refused_and_nothing_is_saved(string $field, string $value): void
+    {
+        $pledge = $this->pledge('Building Project');
+        $payment = $this->payment($pledge);
+        if ($value === 'another') {
+            $value = (string) Member::create(['first_name' => 'Kofi', 'last_name' => 'Owusu'])->id;
+        }
+        $snapshot = fn () => [
+            $payment->transaction->fresh()->only(['member_id', 'payer_name', 'amount', 'description']),
+            $payment->fresh()->only(['pledge_id', 'amount']),
+            JournalLine::orderBy('id')->get(['account_id', 'debit', 'credit'])->toArray(),
+        ];
+        $before = $snapshot();
+        $change = [$field => $value, 'amount' => '999.00', 'description' => 'Should not be saved'];
+
+        $this->submit($payment->transaction, $change)
+            ->assertRedirect(route('finance.edit', $payment->transaction))
+            ->assertSessionHasErrors('pledge_payment');
+
+        $this->assertSame($before, $snapshot());
+        $this->assertSame(['linked' => true, 'paid' => 200.0, 'balance' => 300.0], $this->state($payment, $pledge));
+
+        $this->followingRedirects()->submit($payment->transaction, $change)->assertOk()
+            ->assertSee("This is a payment on pledge {$pledge->reference}")
+            ->assertSee('Delete the payment from the pledge page instead and record it again for the right member');
+    }
+
+    public function test_a_note_only_edit_works_for_a_pledger_who_is_not_a_member(): void
+    {
+        // Stored with stray spaces, which the form submission trims off: not a change of name.
+        $pledge = $this->pledge('Building Project', ['member_id' => null, 'pledger_name' => ' Example Traders ']);
+        $payment = $this->payment($pledge);
+
+        $this->edit($payment->transaction, ['description' => 'Only the note changed']);
+
+        $this->assertSame('Only the note changed', $payment->transaction->fresh()->description);
+        $this->assertNull($payment->transaction->fresh()->member_id);
+        $this->assertSame(['linked' => true, 'paid' => 200.0, 'balance' => 300.0], $this->state($payment, $pledge));
+    }
+
     public function test_a_harvest_transaction_still_links_and_unlinks_as_before(): void
     {
         $harvest = Harvest::create(['name' => 'Test Harvest', 'year' => 2026, 'target_amount' => 1000, 'status' => 'Active']);
