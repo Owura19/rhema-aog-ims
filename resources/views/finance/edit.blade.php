@@ -11,6 +11,12 @@
     <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-top:4px;">Edit Transaction — {{ $transaction->reference }}</h2>
 </div>
 
+@error('pledge_payment')
+<div role="alert" style="margin-bottom:20px; padding:14px 18px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#b91c1c; font-size:14px;">
+    <i class="fas fa-exclamation-circle" style="margin-right:6px;"></i>{{ $message }}
+</div>
+@enderror
+
 <form method="POST" action="{{ route('finance.update', $transaction) }}">
 @csrf
 @method('PUT')

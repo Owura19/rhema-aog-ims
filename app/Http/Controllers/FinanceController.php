@@ -387,6 +387,30 @@ class FinanceController extends Controller
             'description'          => 'nullable|string',
         ]);
 
+        // A payment recorded on a pledge's page ("Pledge" transaction): amount, date and method
+        // may be corrected here, but cancelling or re-classifying it would leave the pledge wrong.
+        $pledgePayment = $finance->type === 'Pledge' ? $linker->linkedPayment($finance) : null;
+        if ($pledgePayment) {
+            foreach (['status', 'type', 'category'] as $field) {
+                if ($validated[$field] !== $finance->{$field}) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['pledge_payment' => 'This is a payment on pledge '
+                        . ($pledgePayment->pledge?->reference ?? '(removed)') . ', so its status, type and category can\'t be changed here. '
+                        . 'To cancel or remove it, delete the payment from the pledge page instead. Nothing was saved.']);
+                }
+            }
+
+            // Who paid belongs to the pledge too. (Blank and missing are the same, and the form
+            // submission trims stray spaces: neither is a change.)
+            foreach (['member_id', 'payer_name'] as $field) {
+                if (array_key_exists($field, $validated)
+                    && \Illuminate\Support\Str::trim((string) $validated[$field]) !== \Illuminate\Support\Str::trim((string) $finance->{$field})) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['pledge_payment' => 'This is a payment on pledge '
+                        . ($pledgePayment->pledge?->reference ?? '(removed)') . ', so its member and payer name can\'t be changed here. '
+                        . 'Delete the payment from the pledge page instead and record it again for the right member. Nothing was saved.']);
+                }
+            }
+        }
+
         [$harvest, $pledgeId] = $this->harvestTarget($request, $validated, $linker, $finance);
 
         // The cash / bank side, read before the edit: the one chosen on the form, else the one
@@ -394,7 +418,9 @@ class FinanceController extends Controller
         $cash = ($validated['cash_account_id'] ?? null) ?: $ledger->cashAccountId($finance);
         unset($validated['harvest_id'], $validated['pledge_id'], $validated['cash_account_id']);
 
-        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash) {
+        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment) {
+            $wasHarvest = $finance->type === 'Harvest';
+
             $finance->update($validated);
 
             // Re-post its own ledger entry so the ledger matches the edited amount, date,
@@ -403,10 +429,18 @@ class FinanceController extends Controller
 
             // Keep the harvest pledge payment in step: amount/date/method follow the
             // transaction; a new member, harvest or pledge moves it; anything that is no
-            // longer Confirmed harvest money loses it.
-            if ($harvest || $linker->linkedPayment($finance)) {
+            // longer Confirmed harvest money loses it. Only for harvest money (now or before
+            // this edit): a "Pledge" transaction keeps the pledge payment it belongs to.
+            if (($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
                 $linker->sync($finance, $harvest, $pledgeId);
             }
+
+            // The pledge's paid and balance figures follow the transaction.
+            $pledgePayment?->update([
+                'amount'         => $finance->amount,
+                'payment_date'   => $finance->transaction_date,
+                'payment_method' => $finance->payment_method,
+            ]);
         });
 
         return redirect()->route('finance.show', $finance)
