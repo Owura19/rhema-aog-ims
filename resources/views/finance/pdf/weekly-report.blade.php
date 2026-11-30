@@ -6,49 +6,55 @@
 <style>
     @page { margin: 36px 40px 52px; }
     * { font-family: DejaVu Sans, sans-serif; }
-    body { color: #1e293b; font-size: 11px; margin: 0; }
+    /* 12px is the smallest text of the printed report; headings are larger. */
+    body { color: #1e293b; font-size: 12px; margin: 0; }
     .page + .page { page-break-before: always; }
-    table { width: 100%; border-collapse: collapse; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
     tr { page-break-inside: avoid; }
     .amt { text-align: right; white-space: nowrap; }
-    .returns td, .returns th { padding: 4px 0; }
+    .returns td, .returns th { padding: 3px 0; }
     .returns th { text-align: left; }
     .returns th.amt { text-align: right; }
     .returns .line td { border-bottom: 1px solid #e2e8f0; }
     .returns .section td { font-weight: bold; padding-top: 10px; }
     .returns .total td { font-weight: bold; border-top: 2px solid #1a3c5e; }
     .returns .balance td { font-weight: bold; border-top: 3px double #1a3c5e; border-bottom: 3px double #1a3c5e; padding: 7px 0; }
-    .note-title { font-weight: bold; color: #1a3c5e; text-transform: uppercase; margin: 14px 0 4px; page-break-after: avoid; }
+    /* A short note is kept whole, so its total is never alone on a page. */
+    .note.together { page-break-inside: avoid; }
+    .note-title { font-size: 14px; font-weight: bold; color: #1a3c5e; text-transform: uppercase; margin: 14px 0 4px; page-break-after: avoid; }
     .parts td { padding: 3px 0; }
-    .entries { font-size: 9px; table-layout: fixed; }
+    .entries { table-layout: fixed; }
     .entries th { text-align: left; background: #f1f5f9; padding: 4px; }
     .entries td { padding: 3px 4px; border-bottom: 1px solid #e2e8f0; vertical-align: top; word-wrap: break-word; }
+    .entries tr.total { page-break-before: avoid; }
     .entries .total td { font-weight: bold; border-top: 2px solid #1a3c5e; }
 </style>
 </head>
 <body>
 @php($money = fn (float $amount) => number_format($amount, 2))
 
+@php($headings = ['headingSize' => '17px', 'titleSize' => '15px'])
+
 {{-- Cover Note, Bank Deposits & Balances, Analysis, Weekly Returns, Notes. --}}
 <div class="page">
-    @include('finance.partials.weekly-headings', ['page' => 'cover'])
-    @include('finance.partials.weekly-cover')
+    @include('finance.partials.weekly-headings', ['page' => 'cover'] + $headings)
+    @include('finance.partials.weekly-cover', ['sectionSize' => '18px'])
 </div>
 
 <div class="page">
-    @include('finance.partials.weekly-headings', ['page' => 'bank'])
-    @include('finance.partials.weekly-bank', ['size' => '9px'])
+    @include('finance.partials.weekly-headings', ['page' => 'bank'] + $headings)
+    @include('finance.partials.weekly-bank', ['size' => '12px'])
 </div>
 
 <div class="page">
-    @include('finance.partials.weekly-analysis', ['size' => '8px'])
+    @include('finance.partials.weekly-analysis', ['size' => '12px', 'sectionSize' => '13px', 'headingSize' => '15px'])
 </div>
 
 <div class="page">
-    @include('finance.partials.weekly-headings', ['page' => 'returns'])
+    @include('finance.partials.weekly-headings', ['page' => 'returns'] + $headings)
 
     <table class="returns">
-        <tr><th></th><th style="width:60px;">NOTES</th><th class="amt" style="width:110px;">GHS</th></tr>
+        <tr><th></th><th style="width:70px;">NOTES</th><th class="amt" style="width:120px;">GHS</th></tr>
         @foreach(['receipts' => ['RECEIPTS', 'TOTAL RECEIPTS', 'total_receipts'], 'payments' => ['PAYMENTS', 'TOTAL PAYMENTS', 'total_payments']] as $side => [$heading, $totalLabel, $totalKey])
             <tr class="section"><td colspan="3">{{ $heading }}</td></tr>
             @forelse($report[$side] as $line)
@@ -63,10 +69,13 @@
 </div>
 
 <div class="page">
-    @include('finance.partials.weekly-headings', ['page' => 'notes'])
+    @include('finance.partials.weekly-headings', ['page' => 'notes'] + $headings)
 
     @foreach(['receipts' => 'Giver', 'payments' => 'Paid to'] as $side => $who)
         @foreach($report[$side] as $line)
+            {{-- A long note runs across pages; its last entry then travels with the TOTAL. --}}
+            @php($short = count($line['rows']) <= 10 || $line['key'] === 'tithes')
+            <div class="note{{ $short ? ' together' : '' }}">
             <div class="note-title">{{ $line['note'] }} &nbsp;{{ $line['label'] }}</div>
 
             @if($line['key'] === 'tithes')
@@ -87,15 +96,19 @@
                 <table class="entries">
                     <thead>
                         <tr>
-                            <th style="width:15%;">Date</th>
-                            <th style="width:33%;">Description</th>
+                            <th style="width:18%;">Date</th>
+                            <th style="width:28%;">Description</th>
                             <th style="width:15%;">Voucher no.</th>
                             <th style="width:21%;">{{ $who }}</th>
-                            <th class="amt" style="width:16%; text-align:right;">Amount (GHS)</th>
+                            <th class="amt" style="width:18%; text-align:right;">Amount (GHS)</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($line['rows'] as $row)
+                            @if(! $short && $loop->last)
+                                </tbody>
+                                <tbody style="page-break-inside:avoid;">
+                            @endif
                             <tr>
                                 <td>{{ \Carbon\Carbon::parse($row['date'])->format('D d M Y') }}</td>
                                 <td>{{ $row['description'] ?: '—' }}</td>
@@ -109,6 +122,7 @@
                     </tbody>
                 </table>
             @endif
+            </div>
         @endforeach
     @endforeach
 

@@ -2,7 +2,7 @@
 @php($cover = config('weekly_report.cover'))
 <div style="text-align:center; margin:8px 0 18px;">
     <img src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('images/aog-logo.png'))) }}" alt="Assemblies of God" style="width:170px;">
-    <div style="font-size:16px; font-weight:bold; text-decoration:underline; color:#1a3c5e; margin-top:14px;">{{ $cover['section'] }}</div>
+    <div style="font-size:{{ $sectionSize ?? '16px' }}; font-weight:bold; text-decoration:underline; color:#1a3c5e; margin-top:14px;">{{ $cover['section'] }}</div>
 </div>
 
 <table style="width:100%; border-collapse:collapse; font-weight:bold;">

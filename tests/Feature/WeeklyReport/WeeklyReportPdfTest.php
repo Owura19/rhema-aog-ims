@@ -249,6 +249,84 @@ class WeeklyReportPdfTest extends TestCase
         }
     }
 
+    /** The sizes, in points, that the PDF's text is set in. */
+    private function textSizes(TestResponse $response): array
+    {
+        preg_match_all('~stream\r?\n(.*?)\r?\nendstream~s', $response->getContent(), $streams);
+        $sizes = [];
+        foreach ($streams[1] as $stream) {
+            $content = @gzuncompress($stream);
+            if ($content !== false && preg_match_all('~/F\d+\s+([\d.]+)\s+Tf~', $content, $found)) {
+                array_push($sizes, ...array_map('floatval', $found[1]));
+            }
+        }
+        $sizes = array_values(array_unique($sizes));
+        sort($sizes);
+
+        return $sizes;
+    }
+
+    /** Money on every part of the report: many lines, a bank opening balance and a transfer. */
+    private function fullWeek(): void
+    {
+        $this->account('1522', 'Fidelity', 'Asset', '1000');
+        $this->account('1100', 'Cash on Hand', 'Asset', '1000');
+        $this->week();
+        foreach (range(4300, 4311) as $code) {
+            $this->account((string) $code, "A long income account name number {$code}", 'Income');
+            $this->tx((string) $code, '1234567.89', ['description' => 'Offering from a very long description that has to wrap onto another line', 'payer_name' => 'Somebody With A Long Name']);
+        }
+        app(\App\Services\OpeningBalances::class)->save([$this->a['1523']->id => 123456789, $this->a['1522']->id => 100], '2026-10-04');
+        app(\App\Services\LedgerService::class)->postEntry([
+            ['account_id' => $this->a['1522']->id, 'debit' => 50, 'credit' => 0],
+            ['account_id' => $this->a['1523']->id, 'debit' => 0, 'credit' => 50],
+        ], '2026-10-08', 'Transfer', 'bank_transfer');
+    }
+
+    public function test_the_cover_note_and_bank_page_are_one_page_each_and_every_page_is_numbered(): void
+    {
+        $this->fullWeek();
+
+        $response = $this->download()->assertOk();
+        $pages = $this->pdfPages($response);
+        $count = $this->pageCount($response);
+
+        $this->assertCount($count, $pages);
+        foreach ($pages as $i => $page) {
+            $this->assertStringContainsString('Page ' . ($i + 1) . " of {$count}", $page);
+            $this->assertSame(1, preg_match_all('~Page \d+ of \d+~', $page));
+        }
+        // The cover note begins and ends on page 1, the bank page on page 2.
+        $this->assertStringContainsString('WEEKLY FINANCIAL REPORT', $pages[0]);
+        $this->assertStringContainsString('AUDITOR', $pages[0]);
+        $this->assertStringContainsString('BANK DEPOSITS & BALANCES', $pages[1]);
+        $this->assertStringContainsString('TOTAL DEPOSITS & BALANCES', $pages[1]);
+        $this->assertStringContainsString('transferred from ATWIMA RURAL BANK A/C 51.', $pages[1]);
+        $this->assertStringContainsString('AUTHENTICATE BY: AUDITOR', $pages[1]);
+        $this->assertStringContainsString('OCTOBER 2026 ANALYSIS', $pages[2]);
+    }
+
+    public function test_no_text_is_smaller_than_12px_except_the_page_number(): void
+    {
+        $this->fullWeek();
+
+        $sizes = $this->textSizes($this->download()->assertOk());
+
+        // 12px is 9 points; the footer is 11px (8.25 points, written to one decimal). Headings are larger.
+        $this->assertEqualsWithDelta(8.25, $sizes[0], 0.06);
+        $this->assertSame(9.0, $sizes[1]);
+        $this->assertGreaterThanOrEqual(12.75, end($sizes));
+    }
+
+    public function test_the_screen_keeps_its_own_sizes(): void
+    {
+        $html = $this->actingAs($this->user())->get(route('finance.weekly-report', self::WEEK))->assertOk()->getContent();
+
+        $this->assertStringContainsString('font-size:15px; font-weight:bold;', $html);   // page headings
+        $this->assertStringContainsString('font-size:16px; font-weight:bold; text-decoration:underline;', $html);   // cover
+        $this->assertStringContainsString('page-break-inside:avoid; font-size:13px;', $html);   // analysis
+    }
+
     public function test_the_cedi_sign_ampersand_and_dash_are_written_in_a_font_that_has_them(): void
     {
         $this->week();

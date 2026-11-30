@@ -29,7 +29,7 @@ class WeeklyReportPdf
         $dompdf = $pdf->getDomPDF();
         $canvas = $dompdf->getCanvas();
         $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
-        $size = 8;
+        $size = 8.25;   // points: 11px, a little under the body's 12px
         $width = $dompdf->getFontMetrics()->getTextWidth('Page 88 of 88', $font, $size);
         $canvas->page_text(($canvas->get_width() - $width) / 2, $canvas->get_height() - 30, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, $size, [0.4, 0.45, 0.55]);
 

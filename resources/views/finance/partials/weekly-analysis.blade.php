@@ -1,7 +1,8 @@
-{{-- The analysis page. Tables and inline styles so the screen and the PDF share it; $size sets the type. --}}
+{{-- The analysis page. Tables and inline styles so the screen and the PDF share it; $size sets the type, $headingSize the headings above it. --}}
 @php
     $money = fn (float $amount) => number_format($amount, 2);
-    $head = 'padding:5px 0 1px; font-weight:bold; text-decoration:underline;';
+    // Larger section headings only where asked for (the PDF).
+    $head = 'padding:5px 0 1px; font-weight:bold; text-decoration:underline;' . (isset($sectionSize) ? " font-size:{$sectionSize};" : '');
     $cell = 'padding:1px 0;';
     $number = 'padding:1px 0 1px 8px; text-align:right; white-space:nowrap;';
     $total = 'font-weight:bold; border-top:1px solid #1e293b;';
@@ -10,7 +11,7 @@
     $columns = '<tr><td style="width:60%; padding:0;"></td><td style="width:20%; padding:0;"></td><td style="width:20%; padding:0;"></td></tr>';
 @endphp
 
-<div style="text-align:center; font-weight:bold; color:#1a3c5e; border-bottom:2px solid #1a3c5e; padding-bottom:6px; margin-bottom:4px;">
+<div style="text-align:center; font-weight:bold; color:#1a3c5e; border-bottom:2px solid #1a3c5e; padding-bottom:6px; margin-bottom:4px;{{ isset($headingSize) ? " font-size:{$headingSize};" : '' }}">
     <div>{{ $analysis['heading'] }}</div>
     <div>{{ config('weekly_report.analysis.church') }}</div>
     <div>{{ config('weekly_report.analysis.address') }}</div>

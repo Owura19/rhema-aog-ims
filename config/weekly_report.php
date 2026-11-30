@@ -185,7 +185,7 @@ return [
 
     /*
      * A PDF that would list more entries than this is refused: it takes too long and too much
-     * memory to make (800 take about 20 seconds). A week lists around a hundred.
+     * memory to make (800 take about 10 seconds and 270 MB). A week lists around a hundred.
      */
     'pdf_max_entries' => 800,
 
