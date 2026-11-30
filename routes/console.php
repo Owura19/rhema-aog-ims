@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\PhoneVerificationCode;
+use App\Models\SmsLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,8 +20,9 @@ Artisan::command('inspire', function () {
 // Delete mobile app tokens that expired more than 24 hours ago.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
-// Delete SMS verification codes older than a day (see PhoneVerificationCode::prunable()).
-Schedule::command('model:prune', ['--model' => [PhoneVerificationCode::class]])->daily();
+// Delete SMS verification codes older than a day (PhoneVerificationCode::prunable()) and
+// SMS log rows older than 12 months (SmsLog::prunable()).
+Schedule::command('model:prune', ['--model' => [PhoneVerificationCode::class, SmsLog::class]])->daily();
 
 // Weekly church programmes (config/church_programs.php) → church_services up to 8 weeks ahead.
 Schedule::command('programs:generate-services')->dailyAt('01:00')->withoutOverlapping();

@@ -217,6 +217,17 @@
                 <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Assigned after fingerprint enrollment on device</div>
             </div>
 
+            <div>
+                <span class="form-label">Text Messages</span>
+                {{-- The hidden 0 makes an unticked box save as "allowed". --}}
+                <input type="hidden" name="sms_opt_out" value="0">
+                <label style="display:flex; gap:8px; align-items:center; font-size:14px; cursor:pointer;">
+                    <input type="checkbox" name="sms_opt_out" value="1" {{ old('sms_opt_out', $member->sms_opt_out) ? 'checked' : '' }}>
+                    Do not send SMS
+                </label>
+                <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Stops all church texts. App login codes are still sent.</div>
+            </div>
+
         </div>
     </div>
 </div>

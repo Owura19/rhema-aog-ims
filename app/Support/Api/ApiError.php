@@ -12,7 +12,8 @@ use Illuminate\Http\JsonResponse;
  * "errors" appears only for validation failures; extra keys (retry_after, debug)
  * only where documented.
  *
- * Every code in use (keep this list in step when adding one):
+ * Every code in use (keep this list in step when adding one). sms_unavailable: texts are switched
+ * off, or a code could not be sent.
  *   validation_failed (422, +errors)        unauthenticated (401)
  *   forbidden (403)                         not_found (404)
  *   method_not_allowed (405)                too_many_requests (429, +retry_after)

@@ -10,12 +10,17 @@ use App\Contracts\SmsSender;
  */
 class FakeSmsSender implements SmsSender
 {
-    /** @var list<array{to: string, message: string}> */
+    /** @var list<array{to: string, message: string}> every attempt, in order */
     public array $messages = [];
 
-    public function send(string $to, string $message): void
+    /** @var list<SmsResult> results to return next (then "sent") */
+    public array $results = [];
+
+    public function send(string $to, string $message): SmsResult
     {
         $this->messages[] = ['to' => $to, 'message' => $message];
+
+        return array_shift($this->results) ?? SmsResult::sent('fake-' . count($this->messages));
     }
 
     public function deliversToRealPhones(): bool

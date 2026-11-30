@@ -153,6 +153,7 @@ class MemberController extends Controller
             // The edit form has always had this field, but it was never validated or saved.
             'fingerprint_id'  => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId($member->id)],
             'photo'           => 'nullable|image|max:4096',
+            'sms_opt_out'     => 'sometimes|boolean',   // "Do not send SMS"
         ]);
 
         // Handle photo upload if a new one is provided

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\SmsSender;
+use App\Services\Sms\ArkeselSmsSender;
 use App\Services\Sms\FakeSmsSender;
 use App\Services\Sms\LogSmsSender;
 use App\Support\PhoneNumber;
@@ -22,9 +23,15 @@ class AppServiceProvider extends ServiceProvider
     {
         // SMS sending (config/sms.php). A singleton, so tests can read what the fake "sent".
         $this->app->singleton(SmsSender::class, fn () => match ($driver = config('sms.driver')) {
-            'log'   => new LogSmsSender(),
-            'fake'  => new FakeSmsSender(),
-            default => throw new InvalidArgumentException("Unknown SMS driver [{$driver}]."),
+            'log'     => new LogSmsSender(),
+            'fake'    => new FakeSmsSender(),
+            'arkesel' => new ArkeselSmsSender(
+                config('sms.arkesel.key'),
+                (string) config('sms.sender_id'),
+                config('sms.arkesel.url'),
+                config('sms.arkesel.timeout'),
+            ),
+            default   => throw new InvalidArgumentException("Unknown SMS driver [{$driver}]."),
         });
     }
 

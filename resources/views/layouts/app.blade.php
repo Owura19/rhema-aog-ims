@@ -563,6 +563,11 @@
         <a href="{{ route('users.index') }}" class="sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
             <i class="fas fa-user-shield"></i> User Management
         </a>
+        @role('Super Admin')
+        <a href="{{ route('sms-log.index') }}" class="sidebar-link {{ request()->routeIs('sms-log.*') ? 'active' : '' }}">
+            <i class="fas fa-comment-sms"></i> SMS Log
+        </a>
+        @endrole
     </div>
     @endcan
 

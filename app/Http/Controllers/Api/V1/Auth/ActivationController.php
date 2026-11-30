@@ -22,7 +22,7 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Member self-activation of the mobile app:
- *   1. POST /auth/activation/request   {phone}                      → always the same neutral 202
+ *   1. POST /auth/activation/request   {phone}                      → the same neutral 202 (503 if texts can't be sent)
  *   2. POST /auth/activation/verify    {phone, code}                → session token + masked members
  *   3. POST /auth/activation/complete  {activation_token, member_id, password, password_confirmation, device_name}
  */
@@ -56,7 +56,9 @@ class ActivationController extends Controller
         // Only a number with an eligible member and no login gets a code — but the reply never says.
         if (! $this->directory->isRegistered($phone) && $this->directory->eligibleMembers($phone)->isNotEmpty()) {
             $code = $this->codes->issue($phone, self::PURPOSE, $request->ip());
-            $this->sms->sendCode($phone, $code);
+            if ($failure = $this->sms->sendCode($phone, $code)) {
+                return $failure;   // see SmsCodeSender on what this can reveal
+            }
         }
 
         return response()->json([

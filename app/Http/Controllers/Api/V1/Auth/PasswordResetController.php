@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Forgotten password, by SMS code:
- *   1. POST /auth/password/forgot {phone}  → always the same neutral 202; a code only for an ACTIVE login
+ *   1. POST /auth/password/forgot {phone}  → the same neutral 202 (503 if texts can't be sent); a code only for an ACTIVE login
  *   2. POST /auth/password/reset  {phone, code, password, password_confirmation, device_name}
  *      → new password, every old token revoked (User model hook), a new token for this device
  */
@@ -48,7 +48,9 @@ class PasswordResetController extends Controller
 
         if (User::where('login_phone', $phone)->where('is_active', true)->exists()) {
             $code = $this->codes->issue($phone, self::PURPOSE, $request->ip());
-            $this->sms->sendCode($phone, $code);
+            if ($failure = $this->sms->sendCode($phone, $code)) {
+                return $failure;   // see SmsCodeSender on what this can reveal
+            }
         }
 
         return response()->json([

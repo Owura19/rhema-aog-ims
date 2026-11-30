@@ -35,14 +35,17 @@ class Member extends Model
         'family_id',
         'family_role',
         'fingerprint_id',
+        'sms_opt_out',
         'notes',
         'created_by',
     ];
 
     protected $casts = [
-        'date_of_birth'  => 'date',
-        'date_joined'    => 'date',
-        'date_baptized'  => 'date',
+        'date_of_birth'    => 'date',
+        'date_joined'      => 'date',
+        'date_baptized'    => 'date',
+        'sms_opt_out'      => 'boolean',
+        'sms_opted_out_at' => 'datetime',
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────
@@ -90,6 +93,13 @@ class Member extends Model
 
     protected static function booted(): void
     {
+        // Remember when "Do not send SMS" was ticked; clear it when the member is allowed again.
+        static::saving(function (Member $member) {
+            if ($member->isDirty('sms_opt_out')) {
+                $member->sms_opted_out_at = $member->sms_opt_out ? now() : null;
+            }
+        });
+
         static::creating(function ($member) {
             if (empty($member->member_id)) {
                 $latest = static::withTrashed()->latest('id')->first();

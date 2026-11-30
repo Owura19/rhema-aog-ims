@@ -16,8 +16,9 @@ use Tests\TestCase;
 
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
- * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans and
- * biometric devices (45 routes), plus the key-authenticated biometric bridge API (2 routes, own test).
+ * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
+ * biometric devices and the SMS log (46 routes), plus the key-authenticated biometric bridge API
+ * (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
  * exact role -> permission sets that production has today.
@@ -113,6 +114,9 @@ class RoutePermissionsTest extends TestCase
         'devices.key.generate' => ['POST',   ['device'], [self::SUPER_ADMIN]],
         'devices.key.revoke'   => ['DELETE', ['device'], [self::SUPER_ADMIN]],
         'devices.reprocess'    => ['POST',   ['device'], [self::SUPER_ADMIN]],
+
+        // SMS log — Super Admin only (texts can contain amounts)
+        'sms-log.index' => ['GET', [], [self::SUPER_ADMIN]],
     ];
 
     /**
@@ -159,14 +163,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/relationships#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(45, $expected);
+        $this->assertCount(46, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

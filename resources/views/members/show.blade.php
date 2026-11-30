@@ -87,9 +87,19 @@
                         <td style="padding:12px 20px; font-size:12px; color:#94a3b8; font-weight:600; text-transform:uppercase;">Date Baptized</td>
                         <td style="padding:12px 20px; font-size:14px; color:#1e293b; font-weight:500;">{{ $member->date_baptized?->format('M d, Y') ?? '—' }}</td>
                     </tr>
-                    <tr>
+                    <tr style="border-bottom:1px solid #f1f5f9;">
                         <td style="padding:12px 20px; font-size:12px; color:#94a3b8; font-weight:600; text-transform:uppercase;">Fingerprint ID</td>
                         <td style="padding:12px 20px; font-size:14px; color:#1e293b; font-weight:500;">{{ $member->fingerprint_id ?? 'Not enrolled' }}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:12px 20px; font-size:12px; color:#94a3b8; font-weight:600; text-transform:uppercase;">Text Messages</td>
+                        <td style="padding:12px 20px; font-size:14px; color:#1e293b; font-weight:500;">
+                            @if($member->sms_opt_out)
+                                Do not send SMS{{ $member->sms_opted_out_at ? ' (since ' . $member->sms_opted_out_at->format('M d, Y') . ')' : '' }}
+                            @else
+                                Allowed
+                            @endif
+                        </td>
                     </tr>
                 </table>
             </div>

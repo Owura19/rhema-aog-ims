@@ -346,6 +346,11 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/users/{user}', [\App\Http\Controllers\UserController::class, 'destroy'])->name('users.destroy');
     });
 
+    // Church texts that were sent or skipped (read-only; messages can contain amounts).
+    Route::middleware('role:Super Admin')->group(function () {
+        Route::get('/sms-log', [\App\Http\Controllers\SmsLogController::class, 'index'])->name('sms-log.index');
+    });
+
     // The old staff "Community" page (CommunityController, /community) is retired: the
     // members' feed lives in the app (api/v1/community, moderated at /community-moderation).
     // Its tables (posts, post_likes, post_comments) and models are kept untouched.
