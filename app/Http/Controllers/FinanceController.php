@@ -395,6 +395,8 @@ class FinanceController extends Controller
         unset($validated['harvest_id'], $validated['pledge_id'], $validated['cash_account_id']);
 
         DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash) {
+            $wasHarvest = $finance->type === 'Harvest';
+
             $finance->update($validated);
 
             // Re-post its own ledger entry so the ledger matches the edited amount, date,
@@ -403,8 +405,9 @@ class FinanceController extends Controller
 
             // Keep the harvest pledge payment in step: amount/date/method follow the
             // transaction; a new member, harvest or pledge moves it; anything that is no
-            // longer Confirmed harvest money loses it.
-            if ($harvest || $linker->linkedPayment($finance)) {
+            // longer Confirmed harvest money loses it. Only for harvest money (now or before
+            // this edit): a "Pledge" transaction keeps the pledge payment it belongs to.
+            if (($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
                 $linker->sync($finance, $harvest, $pledgeId);
             }
         });
