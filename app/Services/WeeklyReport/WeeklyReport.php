@@ -55,7 +55,8 @@ class WeeklyReport
 
         [$entries, $transactions] = $this->counted($entries);
 
-        $vouchers = PaymentVoucher::whereIn('transaction_id', $transactions->keys())->pluck('voucher_no', 'transaction_id');
+        $vouchers = PaymentVoucher::whereIn('transaction_id', $transactions->keys())
+            ->get(['transaction_id', 'voucher_no', 'paper_voucher_no'])->keyBy('transaction_id');
 
         $moved = ['receipts' => [], 'payments' => []];   // side => account id => detail rows
         $outside = [];                                    // account id => entry id => money in/out, in pesewas
@@ -94,7 +95,8 @@ class WeeklyReport
                     'reference'        => $tx?->reference ?? $entry->reference,
                     'description'      => $tx?->description ?: $entry->description,
                     'source_type'      => $entry->source_type,
-                    'voucher_no'       => $tx ? $vouchers->get($tx->id) : null,
+                    'voucher_no'       => $tx ? $vouchers->get($tx->id)?->voucher_no : null,
+                    'paper_voucher_no' => $tx ? $vouchers->get($tx->id)?->paper_voucher_no : null,
                     'giver'            => $tx?->member?->full_name ?: $tx?->payer_name,
                     'amount'           => $this->cedis(abs($net)),
                     'account_code'     => $account->code,

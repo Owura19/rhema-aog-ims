@@ -9,7 +9,7 @@
             <tr data-entry>
                 <td data-label="Date" class="money">{{ \Carbon\Carbon::parse($row['date'])->format('D d M Y') }}</td>
                 <td data-label="Description">{{ $row['description'] ?: '—' }}</td>
-                <td data-label="Voucher no.">{{ $row['voucher_no'] ?: '—' }}</td>
+                <td data-label="Voucher no.">{{ $row['paper_voucher_no'] ?? $row['voucher_no'] ?? '—' }}</td>
                 <td data-label="{{ $who }}">{{ $row['giver'] ?: '—' }}</td>
                 <td data-label="Amount (GHS)" class="money" style="text-align:right;">{{ number_format($row['amount'], 2) }}</td>
             </tr>
