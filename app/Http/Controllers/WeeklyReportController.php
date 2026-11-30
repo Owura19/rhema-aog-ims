@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\WeeklyReport\CashGroupMissing;
 use App\Services\WeeklyReport\WeeklyAnalysis;
+use App\Services\WeeklyReport\WeeklyBankBalances;
 use App\Services\WeeklyReport\WeeklyReport;
 use App\Services\WeeklyReport\WeeklyReportPdf;
 use Carbon\CarbonImmutable;
@@ -14,8 +15,8 @@ use Illuminate\Support\Facades\Validator;
 
 class WeeklyReportController extends Controller
 {
-    /** The report on screen: the entries to check first, then pages 1 to 3. */
-    public function show(Request $request, WeeklyReport $weekly, WeeklyAnalysis $analysis)
+    /** The report on screen: the entries to check first, then its pages in the PDF's order. */
+    public function show(Request $request, WeeklyReport $weekly, WeeklyAnalysis $analysis, WeeklyBankBalances $bank)
     {
         $chosen = $this->chosen($request);
         if ($chosen instanceof RedirectResponse) {
@@ -29,15 +30,18 @@ class WeeklyReportController extends Controller
             $problem = $e->getMessage();
         }
 
+        $placed = $report ? $analysis->build($report) : null;
+
         return view('finance.weekly-report', $chosen + [
             'report'   => $report,
-            'analysis' => $report ? $analysis->build($report) : null,
+            'analysis' => $placed,
+            'bank'     => $report ? $bank->build($report, $placed) : null,
             'periods'  => $this->periods(),
             'problem'  => $problem ?? null,
         ]);
     }
 
-    /** Pages 1 to 3 as a PDF, for the same dates and title as the screen. */
+    /** The report as a PDF, for the same dates and title as the screen. */
     public function pdf(Request $request, WeeklyReport $weekly, WeeklyReportPdf $document)
     {
         $chosen = $this->chosen($request);

@@ -65,6 +65,13 @@
         </div>
     @endif
 
+    @if($bank['assumed_zero'])
+        <div class="alert alert-warning" style="display:block;" data-opening-warning>
+            <strong><i class="fas fa-triangle-exclamation"></i> No opening balance is saved for these accounts, so 0.00 is used:</strong>
+            {{ implode(', ', $bank['assumed_zero']) }}.
+        </div>
+    @endif
+
     <!-- Checks: shown first so the entries can be fixed before printing. They never block the report. -->
     @if(array_filter($checks))
         <div class="alert alert-warning" style="display:block;">
@@ -140,8 +147,32 @@
         </a>
     </div>
 
-    <!-- Page 1: Weekly Returns -->
-    <div class="card" id="weekly-returns">
+    <!-- Cover Note -->
+    <div class="card" id="weekly-cover">
+        <div class="card-body">
+            @include('finance.partials.weekly-headings', ['page' => 'cover'])
+            @include('finance.partials.weekly-cover')
+        </div>
+    </div>
+
+    <!-- Bank Deposits & Balances -->
+    <div class="card" id="weekly-bank" style="margin-top:20px;">
+        <div class="card-body">
+            @include('finance.partials.weekly-headings', ['page' => 'bank'])
+            @include('finance.partials.weekly-bank', ['size' => '13px'])
+            <p data-bank-note style="color:#64748b; font-size:12px; margin-top:10px;">Balance is what each account should hold if every week's net is banked. It may differ from the bank statement.</p>
+        </div>
+    </div>
+
+    <!-- Analysis -->
+    <div class="card" id="weekly-analysis" style="margin-top:20px;">
+        <div class="card-body">
+            @include('finance.partials.weekly-analysis', ['size' => '13px'])
+        </div>
+    </div>
+
+    <!-- Weekly Returns -->
+    <div class="card" id="weekly-returns" style="margin-top:20px;">
         <div class="card-body">
             @include('finance.partials.weekly-headings', ['page' => 'returns'])
 
@@ -181,7 +212,7 @@
         </div>
     </div>
 
-    <!-- Page 2: Notes to Weekly Returns -->
+    <!-- Notes to Weekly Returns -->
     <div class="card" id="weekly-notes" style="margin-top:20px;">
         <div class="card-body">
             @include('finance.partials.weekly-headings', ['page' => 'notes'])
@@ -219,21 +250,6 @@
             @if(! $report['receipts'] && ! $report['payments'])
                 <p style="color:#94a3b8; text-align:center; padding:20px 0;">No entries in this period, so there are no notes.</p>
             @endif
-        </div>
-    </div>
-
-    <!-- Page 3: Cover Note -->
-    <div class="card" id="weekly-cover" style="margin-top:20px;">
-        <div class="card-body">
-            @include('finance.partials.weekly-headings', ['page' => 'cover'])
-            @include('finance.partials.weekly-cover')
-        </div>
-    </div>
-
-    <!-- Analysis -->
-    <div class="card" id="weekly-analysis" style="margin-top:20px;">
-        <div class="card-body">
-            @include('finance.partials.weekly-analysis', ['size' => '13px'])
         </div>
     </div>
 

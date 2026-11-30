@@ -29,6 +29,7 @@ return [
     /* Each page's own heading; the title line follows it. */
     'page_headings' => [
         'returns' => 'STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS',
+        'bank'    => 'BANK DEPOSITS & BALANCES',
         'notes'   => 'NOTES TO WEEKLY RETURNS',
         'cover'   => 'WEEKLY FINANCIAL REPORT',
     ],
@@ -159,6 +160,27 @@ return [
                 'expense_codes' => ['5101', '5103', '5104', '5105', '5314', '5315'],
             ],
         ],
+    ],
+
+    /*
+     * Page "Bank Deposits & Balances": the church's accounts under the workbook's names (in
+     * the order of church_accounts), and its signature lines.
+     */
+    'bank_page' => [
+        'names' => [
+            '1523' => 'ATWIMA RURAL BANK A/C 51',
+            '1524' => 'ATWIMA RURAL BANK A/C 52',
+            '1522' => 'FIDELITY BANK',
+            '1536' => 'C/U - HARVEST & PROJECT A/C',
+            '1528' => 'C/U - SCHOLARSHIP SCHEME',
+            '1532' => 'C/U - WEDNESDAY PRAYER',
+            '1530' => 'C/U - FUNERAL WELFARE',
+            '1531' => 'C/U - SUNDAY SCHOOL DEPARTMENT',
+            '1527' => 'C/U - 20% TITHE ON TITHE',
+            '1526' => 'C/U - STATUTORY A/C',
+            '1534' => 'C/U - AUXILIARY DEPARTMENTS',
+        ],
+        'signatures' => ['PREPARED BY: ACCOUNTANT', 'CHECKED BY: TREASURER', 'VERIFIED BY: FINANCE MANAGER', 'AUTHENTICATE BY: AUDITOR'],
     ],
 
     /*

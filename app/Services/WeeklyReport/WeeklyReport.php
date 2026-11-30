@@ -31,6 +31,7 @@ class WeeklyReport
      *     payments: list<array{note: string, key: ?string, label: string, amount: float, breakdown: list<array>, rows: list<array>}>,
      *     total_receipts: float, total_payments: float, balance: float,
      *     transfers: list<array{date: string, from: string, to: string, amount: float, description: ?string}>,
+     *     moves: list<array{date: string, from: string, to: string, amount: float}>,
      *     tithe: array{total: float, eighty: float, twenty: float},
      *     checks: array{no_ledger_entry: list<array>, income_on_expense_account: list<array>, payments_on_income_account: list<array>, outside_accounts: list<array>}
      * }
@@ -62,6 +63,7 @@ class WeeklyReport
         $moved = ['receipts' => [], 'payments' => []];   // side => account id => detail rows
         $outside = [];                                    // account id => entry id => money in/out, in pesewas
         $transfers = [];
+        $moves = [];
         $expected = array_merge(config('weekly_report.church_accounts'), config('weekly_report.unchecked_cash_accounts'));
 
         foreach ($entries as $entry) {
@@ -82,6 +84,8 @@ class WeeklyReport
             if ($transfer = $this->transfer($entry, $cashLines, $accounts)) {
                 $transfers[] = $transfer;
             }
+
+            array_push($moves, ...$this->moves($entry, $cashLines, $otherLines, $accounts));
 
             if ($entry->source_type === 'bank_transfer') {
                 continue;
@@ -137,6 +141,7 @@ class WeeklyReport
             'total_payments' => $this->cedis($totalOut),
             'balance'        => $this->cedis($totalIn - $totalOut),
             'transfers'      => $transfers,
+            'moves'          => $moves,
             // The 80% share is what is left after the 20%, so the two always add up.
             'tithe'          => ['total' => $this->cedis($tithe), 'eighty' => $this->cedis($tithe - $twenty), 'twenty' => $this->cedis($twenty)],
             'checks'         => [
@@ -168,6 +173,42 @@ class WeeklyReport
             )),
             'description' => $entry->description,
         ];
+    }
+
+    /**
+     * An entry's transfers, account by account: what is left of each credited cash account
+     * after any payments it made, matched to the debited ones.
+     *
+     * @return list<array{date: string, from: string, to: string, amount: float}> from and to are account codes
+     */
+    private function moves(JournalEntry $entry, Collection $cashLines, Collection $otherLines, Collection $accounts): array
+    {
+        $side = fn (string $column) => $cashLines->map(fn ($l) => [$accounts[$l->account_id]->code, $this->pesewas($l->{$column})])
+            ->filter(fn (array $a) => $a[1] > 0)->values()->all();
+
+        $from = $side('credit');
+        $to = $side('debit');
+        $paid = $otherLines->sum(fn ($l) => max(0, $this->pesewas($l->debit) - $this->pesewas($l->credit)));
+        $this->take($from, $paid);   // payments come out first, as in payingAccounts()
+
+        $moves = [];
+        while ($from && $to) {
+            $part = min($from[0][1], $to[0][1]);
+            $moves[] = ['date' => $entry->entry_date->toDateString(), 'from' => $from[0][0], 'to' => $to[0][0], 'amount' => $this->cedis($part)];
+            $this->use($from, $part);
+            $this->use($to, $part);
+        }
+
+        return $moves;
+    }
+
+    /** Reduces the first account's remaining pesewas, dropping it when none is left. */
+    private function use(array &$accounts, int $pesewas): void
+    {
+        $accounts[0][1] -= $pesewas;
+        if ($accounts[0][1] === 0) {
+            array_shift($accounts);
+        }
     }
 
     /**

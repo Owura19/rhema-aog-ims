@@ -29,10 +29,15 @@
 <body>
 @php($money = fn (float $amount) => number_format($amount, 2))
 
-{{-- The Cover Note leads the document; then the Analysis, the Weekly Returns and their Notes. --}}
+{{-- Cover Note, Bank Deposits & Balances, Analysis, Weekly Returns, Notes. --}}
 <div class="page">
     @include('finance.partials.weekly-headings', ['page' => 'cover'])
     @include('finance.partials.weekly-cover')
+</div>
+
+<div class="page">
+    @include('finance.partials.weekly-headings', ['page' => 'bank'])
+    @include('finance.partials.weekly-bank', ['size' => '9px'])
 </div>
 
 <div class="page">

@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/** The Cover Note, and the PDF: Cover Note, Analysis (two pages), Weekly Returns, Notes. Made-up week: 5 to 11 October 2026. */
+/** The Cover Note, and the PDF: Cover Note, Bank page, Analysis (two pages), Weekly Returns, Notes. Made-up week: 5 to 11 October 2026. */
 class WeeklyReportPdfTest extends TestCase
 {
     use RefreshDatabase;
@@ -138,7 +138,7 @@ class WeeklyReportPdfTest extends TestCase
 
     // ── The cover note on screen ──────────────────────────────
 
-    public function test_the_cover_note_follows_the_workbook_and_comes_after_the_notes(): void
+    public function test_the_cover_note_follows_the_workbook_and_comes_first(): void
     {
         $this->week();
 
@@ -150,7 +150,7 @@ class WeeklyReportPdfTest extends TestCase
             . 'ACCOUNTANT TREASURER FINANCE MANAGER AUDITOR',
             $this->text($page, '//*[@id="weekly-cover"]'),
         );
-        $this->assertCount(1, $page->query('//*[@id="weekly-notes"]/following-sibling::*[@id="weekly-cover"]'));
+        $this->assertCount(1, $page->query('//*[@id="weekly-cover"]/following-sibling::*[@id="weekly-notes"]'));
         $this->assertCount(4, $page->query('//*[@id="weekly-cover"]//*[@data-signatures]//div[contains(@style, "dotted")]'));
         $this->assertCount(1, $page->query('//*[@id="weekly-cover"]//img[starts-with(@src, "data:image/png;base64,")]'));
     }
@@ -206,20 +206,21 @@ class WeeklyReportPdfTest extends TestCase
         $this->get(route('finance.weekly-report.pdf', self::WEEK))->assertRedirect(route('login'));
     }
 
-    public function test_it_has_cover_note_analysis_returns_and_notes_each_starting_afresh_and_numbered(): void
+    public function test_it_has_every_part_in_order_each_starting_afresh_and_numbered(): void
     {
         $this->week();
 
         $response = $this->download()->assertOk();
         $pages = $this->pdfPages($response);
 
-        $this->assertSame(5, $this->pageCount($response));
-        $this->assertCount(5, $pages);
+        $this->assertSame(6, $this->pageCount($response));
+        $this->assertCount(6, $pages);
         foreach ($pages as $i => $page) {
-            $this->assertStringContainsString('Page ' . ($i + 1) . ' of 5', $page);
+            $this->assertStringContainsString('Page ' . ($i + 1) . ' of 6', $page);
         }
 
-        [$cover, $analysis, $analysisEnd, $returns, $notes] = $pages;
+        [$cover, $bank, $analysis, $analysisEnd, $returns, $notes] = $pages;
+        $this->assertStringContainsString('BANK DEPOSITS & BALANCES', $bank);
         foreach ([$cover, $returns, $notes] as $page) {
             $this->assertStringContainsString('ASSEMBLIES OF GOD, GHANA RHEMA ASSEMBLY, ATONSU CENTRAL', $page);
         }
@@ -291,7 +292,7 @@ class WeeklyReportPdfTest extends TestCase
     {
         $this->week();
 
-        $notes = $this->pdfPages($this->download())[4];
+        $notes = $this->pdfPages($this->download())[5];
 
         $this->assertStringContainsString('N1 TITHES 80% 800.00 20% 200.00 TOTAL 1,000.00', preg_replace('/\x{00A0}\s*/u', '', $notes));
         $this->assertStringNotContainsString('Tithegiver', $notes);
@@ -308,19 +309,20 @@ class WeeklyReportPdfTest extends TestCase
         $pages = $this->pdfPages($response);
         $count = $this->pageCount($response);
 
-        $this->assertGreaterThan(5, $count);
+        $this->assertGreaterThan(6, $count);
         $this->assertCount($count, $pages);
         foreach ($pages as $i => $page) {
             $this->assertStringContainsString('Page ' . ($i + 1) . " of {$count}", $page);
         }
         $this->assertStringContainsString('WEEKLY FINANCIAL REPORT', $pages[0]);
-        $this->assertStringContainsString('OCTOBER 2026 ANALYSIS', $pages[1]);
-        $this->assertStringContainsString('STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS', $pages[3]);
-        $this->assertStringNotContainsString('Book number', implode(' ', array_slice($pages, 0, 4)));
-        // The notes start on page 5 and run to the last page.
-        $this->assertStringContainsString('NOTES TO WEEKLY RETURNS', $pages[4]);
-        $this->assertStringContainsString('Book number 1 ', $pages[4]);
-        foreach (array_slice($pages, 4) as $page) {
+        $this->assertStringContainsString('BANK DEPOSITS & BALANCES', $pages[1]);
+        $this->assertStringContainsString('OCTOBER 2026 ANALYSIS', $pages[2]);
+        $this->assertStringContainsString('STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS', $pages[4]);
+        $this->assertStringNotContainsString('Book number', implode(' ', array_slice($pages, 0, 5)));
+        // The notes start on page 6 and run to the last page.
+        $this->assertStringContainsString('NOTES TO WEEKLY RETURNS', $pages[5]);
+        $this->assertStringContainsString('Book number 1 ', $pages[5]);
+        foreach (array_slice($pages, 5) as $page) {
             $this->assertStringContainsString('Book number', $page);
         }
         $this->assertStringContainsString('Book number 70', $pages[$count - 1]);
@@ -331,7 +333,8 @@ class WeeklyReportPdfTest extends TestCase
         $typed = $this->pdfPages($this->download(self::WEEK + ['title' => 'Harvest week & thanksgiving']));
         $this->assertStringContainsString('Harvest week & thanksgiving', $typed[0]);
         $this->assertStringContainsString('Harvest week & thanksgiving', $typed[1]);
-        $this->assertStringContainsString('Harvest week & thanksgiving', $typed[3]);
+        $this->assertStringContainsString('Harvest week & thanksgiving', $typed[2]);
+        $this->assertStringContainsString('Harvest week & thanksgiving', $typed[4]);
 
         Carbon::setTestNow('2026-10-14 09:00:00');
         $default = $this->download([])->assertOk();
@@ -342,9 +345,9 @@ class WeeklyReportPdfTest extends TestCase
     public function test_an_empty_week_still_gives_every_page(): void
     {
         $response = $this->download()->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        [$cover, , , $returns, $notes] = $this->pdfPages($response);
+        [$cover, , , , $returns, $notes] = $this->pdfPages($response);
 
-        $this->assertSame(5, $this->pageCount($response));
+        $this->assertSame(6, $this->pageCount($response));
         $this->assertStringContainsString('TOTAL RECEIPTS 0.00', $returns);
         $this->assertStringContainsString('No entries in this period, so there are no notes.', $notes);
         $this->assertStringContainsString('TOTAL RECEIPT: 0.00', $cover);

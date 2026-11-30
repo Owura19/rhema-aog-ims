@@ -244,7 +244,7 @@ class WeeklyAnalysisTest extends TestCase
     {
         $this->weekEndingJune21();
 
-        $analysis = implode(' ', array_slice($this->pdfPages($this->download()), 1, 2));
+        $analysis = implode(' ', array_slice($this->pdfPages($this->download()), 2, 2));
 
         foreach (['JUNE 2026 ANALYSIS', 'For the week ending 21st June, 2026', '80% TITHE REMAINING 7,244.00', 'TOTAL OFFERING 4,557.00',
             'GROSS INCOME 11,801.00', 'LESS EXPENDITURE 11,551.00', 'NET INCOME 250.00', 'PROJECT OFFERING 5,080.00', 'FUNERAL DUES 320.00',
@@ -499,7 +499,7 @@ class WeeklyAnalysisTest extends TestCase
         $this->assertStringContainsString('TOTAL EXPENDITURES 0.00 NET INCOME 0.00', implode(' ', $this->pdfPages($this->download())));
     }
 
-    public function test_c_the_pdf_runs_cover_note_analysis_returns_then_notes_with_page_numbers(): void
+    public function test_c_the_pdf_runs_cover_note_bank_analysis_returns_then_notes_with_page_numbers(): void
     {
         $this->weekEndingJune21();
 
@@ -517,10 +517,10 @@ class WeeklyAnalysisTest extends TestCase
         $returns = $first('STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS');
         $notes = $first('NOTES TO WEEKLY RETURNS');
 
-        $this->assertSame([0, 1, 3], [$cover, $analysis, $returns]);   // the analysis takes two pages
-        $this->assertSame(4, $notes);
-        $this->assertStringContainsString('NET INCOME 13,678.60', $pages[2]);
-        $this->assertStringNotContainsString('STATEMENT OF', $pages[1] . $pages[2]);
+        $this->assertSame([0, 2, 4], [$cover, $analysis, $returns]);   // the bank page, then two pages of analysis
+        $this->assertSame(5, $notes);
+        $this->assertStringContainsString('NET INCOME 13,678.60', $pages[3]);
+        $this->assertStringNotContainsString('STATEMENT OF', $pages[2] . $pages[3]);
     }
 
     public function test_c_access_is_unchanged(): void
