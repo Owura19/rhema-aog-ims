@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/** Page 3, the Cover Note, and the PDF of pages 1 to 3. Made-up week: 5 to 11 October 2026. */
+/** The Cover Note, and the PDF: Cover Note, Weekly Returns, then Notes. Made-up week: 5 to 11 October 2026. */
 class WeeklyReportPdfTest extends TestCase
 {
     use RefreshDatabase;
@@ -206,7 +206,7 @@ class WeeklyReportPdfTest extends TestCase
         $this->get(route('finance.weekly-report.pdf', self::WEEK))->assertRedirect(route('login'));
     }
 
-    public function test_it_has_the_three_pages_each_starting_afresh_with_headings_and_page_numbers(): void
+    public function test_it_has_the_cover_note_then_returns_then_notes_each_starting_afresh_and_numbered(): void
     {
         $this->week();
 
@@ -221,7 +221,7 @@ class WeeklyReportPdfTest extends TestCase
             $this->assertStringContainsString('Page ' . ($i + 1) . ' of 3', $page);
         }
 
-        [$returns, $notes, $cover] = $pages;
+        [$cover, $returns, $notes] = $pages;
         $this->assertStringContainsString('STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS', $returns);
         $this->assertStringContainsString('Tithes N1 1,000.00 Book Sales N2 45.50', $returns);
         $this->assertStringContainsString('TOTAL RECEIPTS 1,049.50', $returns);
@@ -231,6 +231,12 @@ class WeeklyReportPdfTest extends TestCase
         $this->assertStringContainsString('WEEKLY FINANCIAL REPORT', $cover);
         $this->assertStringContainsString('TOTAL RECEIPT: 1,049.50 LESS: CASH PAYMENTS 2,300.75 CASH & CASH EQUIVALENT -1,251.25', $cover);
         $this->assertStringContainsString('ACCOUNTANT TREASURER FINANCE MANAGER AUDITOR', $cover);
+
+        // Each page holds its own part only.
+        $headings = ['WEEKLY FINANCIAL REPORT', 'STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS', 'NOTES TO WEEKLY RETURNS'];
+        foreach ($pages as $i => $page) {
+            $this->assertSame([$headings[$i]], array_values(array_filter($headings, fn (string $h) => str_contains($page, $h))), 'page ' . ($i + 1));
+        }
     }
 
     public function test_the_cedi_sign_ampersand_and_dash_are_written_in_a_font_that_has_them(): void
@@ -276,14 +282,14 @@ class WeeklyReportPdfTest extends TestCase
     {
         $this->week();
 
-        $notes = $this->pdfPages($this->download())[1];
+        $notes = $this->pdfPages($this->download())[2];
 
         $this->assertStringContainsString('N1 TITHES 80% 800.00 20% 200.00 TOTAL 1,000.00', preg_replace('/\x{00A0}\s*/u', '', $notes));
         $this->assertStringNotContainsString('Tithegiver', $notes);
         $this->assertStringContainsString('A visitor', $notes);
     }
 
-    public function test_long_notes_run_onto_more_pages_and_the_cover_still_starts_its_own(): void
+    public function test_long_notes_run_onto_more_pages_at_the_end(): void
     {
         foreach (range(1, 70) as $i) {
             $this->tx('4708', '1.00', ['description' => "Book number {$i}"]);
@@ -298,9 +304,16 @@ class WeeklyReportPdfTest extends TestCase
         foreach ($pages as $i => $page) {
             $this->assertStringContainsString('Page ' . ($i + 1) . " of {$count}", $page);
         }
-        $this->assertStringContainsString('Book number 70', $pages[$count - 2]);
-        $this->assertStringContainsString('WEEKLY FINANCIAL REPORT', $pages[$count - 1]);
-        $this->assertStringNotContainsString('Book number', $pages[$count - 1]);
+        $this->assertStringContainsString('WEEKLY FINANCIAL REPORT', $pages[0]);
+        $this->assertStringContainsString('STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS', $pages[1]);
+        $this->assertStringNotContainsString('Book number', $pages[0] . $pages[1]);
+        // The notes start on page 3 and run to the last page.
+        $this->assertStringContainsString('NOTES TO WEEKLY RETURNS', $pages[2]);
+        $this->assertStringContainsString('Book number 1 ', $pages[2]);
+        foreach (array_slice($pages, 2) as $page) {
+            $this->assertStringContainsString('Book number', $page);
+        }
+        $this->assertStringContainsString('Book number 70', $pages[$count - 1]);
     }
 
     public function test_it_uses_the_typed_title_and_otherwise_the_suggested_one(): void
@@ -318,7 +331,7 @@ class WeeklyReportPdfTest extends TestCase
     public function test_an_empty_week_still_gives_three_pages(): void
     {
         $response = $this->download()->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        [$returns, $notes, $cover] = $this->pdfPages($response);
+        [$cover, $returns, $notes] = $this->pdfPages($response);
 
         $this->assertSame(3, $this->pageCount($response));
         $this->assertStringContainsString('TOTAL RECEIPTS 0.00', $returns);

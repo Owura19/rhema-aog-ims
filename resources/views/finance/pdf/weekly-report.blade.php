@@ -29,6 +29,12 @@
 <body>
 @php($money = fn (float $amount) => number_format($amount, 2))
 
+{{-- The Cover Note leads the document; then the Weekly Returns and their Notes. --}}
+<div class="page">
+    @include('finance.partials.weekly-headings', ['page' => 'cover'])
+    @include('finance.partials.weekly-cover')
+</div>
+
 <div class="page">
     @include('finance.partials.weekly-headings', ['page' => 'returns'])
 
@@ -100,11 +106,6 @@
     @if(! $report['receipts'] && ! $report['payments'])
         <p style="text-align:center;">No entries in this period, so there are no notes.</p>
     @endif
-</div>
-
-<div class="page">
-    @include('finance.partials.weekly-headings', ['page' => 'cover'])
-    @include('finance.partials.weekly-cover')
 </div>
 </body>
 </html>

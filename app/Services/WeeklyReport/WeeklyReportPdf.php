@@ -5,7 +5,10 @@ namespace App\Services\WeeklyReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as Document;
 
-/** Pages 1 to 3 as one A4 document with page numbers. The checks are not part of it. */
+/**
+ * The Cover Note, Weekly Returns and Notes as one A4 document with page numbers. The
+ * checks are not part of it.
+ */
 class WeeklyReportPdf
 {
     /** @param array $report as built by WeeklyReport */
