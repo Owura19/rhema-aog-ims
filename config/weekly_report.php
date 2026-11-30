@@ -44,6 +44,124 @@ return [
     ],
 
     /*
+     * The analysis page: money placed by what it is, in the sections of the workbook's analysis
+     * sheet.
+     *
+     * Receipts go to the line that lists their income account, wherever the money was received.
+     * Tithe is split between two sections instead (80% / 20%, as on page 1).
+     *
+     * Payments go to the section of the cash or bank account they were paid from, when that is
+     * one of `accounts` below; otherwise to the section that lists their expense account.
+     *
+     * Money matched by no line or list is shown under "Other accounts". `names` are for accounts
+     * whose codes differ between databases. A line with `always` is printed even when empty; one
+     * with `by_day` is printed once for each day that has money.
+     */
+    'analysis' => [
+        'church'  => 'RHEMA ASSEMBLY OF GOD - ATONSU CENTRAL',
+        'address' => 'P.O.BOX AH8072 AHINSAN KUMASI',
+
+        'tithe' => ['remaining' => 'akrb_51', 'tithe_on_tithe' => 'tithe_on_tithe'],
+
+        'sections' => [
+            [
+                'key' => 'akrb_51', 'heading' => 'ATWIMA RURAL BANK A/C 51', 'accounts' => ['1523'],
+                'paid_label' => 'General payments from AKRB A/C #51',
+                'lines' => [
+                    ['label' => '1ST SERVICE', 'codes' => ['4101']],
+                    ['label' => '2ND SERVICE', 'codes' => ['4102']],
+                    ['label' => 'JOINT SERVICE', 'codes' => ['4103']],
+                    ['label' => 'TUESDAY', 'codes' => ['4104']],
+                    ['label' => 'FRIDAY', 'codes' => ['4105']],
+                    ['label' => 'SEED SOWING', 'names' => ['Seed Sowing']],
+                    ['label' => 'FUNDRAISING', 'codes' => ['4702']],
+                    ['label' => 'WATCHNIGHT', 'codes' => ['4704']],
+                    ['label' => 'EXCHANGE OF PULPIT', 'codes' => ['4411']],
+                    ['label' => 'DONATION RECEIVED', 'codes' => ['4412']],
+                ],
+                // General expenses: administration, other expenses and assets bought.
+                'expense_codes' => ['5102', '5201', '5202', '5203', '5204', '5205', '5301', '5302', '5303', '5304', '5305', '5306',
+                    '5307', '5309', '5310', '5311', '5312', '5313', '1410', '1420', '1430', '1440'],
+                'expense_names' => ['Bank Charges'],
+            ],
+            [
+                'key' => 'akrb_52', 'heading' => 'ATWIMA KWANWOMA RURAL BANK ACCOUNT # 52', 'accounts' => ['1524'],
+                'paid_label' => 'Revival expenses from AKRB A/C #52',
+                'lines' => [['label' => 'REVIVAL', 'codes' => ['4706'], 'by_day' => true]],
+                'expense_codes' => ['5308'],
+            ],
+            [
+                'key' => 'fidelity', 'heading' => 'FIDELITY BANK ACCOUNT', 'accounts' => ['1522'],
+                'paid_label' => 'Payments from Fidelity Bank',
+                'lines' => [],
+            ],
+            [
+                'key' => 'harvest', 'heading' => 'CREDIT UNION HARVEST ACCOUNT', 'accounts' => ['1536'],
+                'paid_label' => 'Harvest & Day Born A/C',
+                'lines' => [
+                    ['label' => 'HARVEST PROCEEDS', 'codes' => ['4300'], 'always' => true],
+                    ['label' => 'PROJECT OFFERING', 'codes' => ['4500'], 'always' => true],
+                ],
+            ],
+            [
+                'key' => 'scholarship', 'heading' => 'CREDIT UNION SCHOLARSHIP ACCOUNT', 'accounts' => ['1528'],
+                'paid_label' => 'Scholarship fund A/C',
+                'lines' => [['label' => 'SCHOLARSHIP FUND', 'codes' => ['4707'], 'always' => true]],
+                'expense_codes' => ['5106'],
+            ],
+            [
+                // 1535 is a second account with the same bank number as 1530.
+                'key' => 'funeral', 'heading' => 'CREDIT UNION FUNERAL A/C', 'accounts' => ['1530', '1535'],
+                'paid_label' => 'Funeral A/C',
+                'lines' => [['label' => 'FUNERAL DUES', 'codes' => ['4405'], 'always' => true]],
+            ],
+            [
+                'key' => 'sunday_school', 'heading' => 'CREDIT UNION SUNDAY SCHOOL A/C', 'accounts' => ['1531'],
+                'paid_label' => 'Sunday School A/C',
+                'lines' => [
+                    ['label' => 'SUNDAY SCHOOL OFFERING', 'codes' => ['4404'], 'always' => true],
+                    ['label' => 'SUNDAY SCHOOL - BOOK SALES', 'codes' => ['4708'], 'always' => true],
+                ],
+            ],
+            [
+                'key' => 'wednesday', 'heading' => 'WEDNESDAY PRAYER A/C', 'accounts' => ['1532'],
+                'paid_label' => 'Wednesday Prayer A/C',
+                'lines' => [['label' => 'PRAYER MEETING OFFERING', 'codes' => ['4408'], 'always' => true]],
+            ],
+            [
+                'key' => 'tithe_on_tithe', 'heading' => 'CREDIT UNION TITHE ON TITHE A/C', 'accounts' => ['1527'],
+                'paid_label' => 'Tithe on Tithe A/C',
+                'lines' => [],   // the 20% of the tithe
+            ],
+            [
+                'key' => 'statutory', 'heading' => 'CREDIT UNION STATUTORY PAYMENT A/C', 'accounts' => ['1526'],
+                'paid_label' => 'Statutory A/C',
+                'lines' => [],
+            ],
+            [
+                'key' => 'auxiliary', 'heading' => 'CREDIT UNION MERGED A/C (AUXILIARY GROUPS)', 'accounts' => ['1534'],
+                'paid_label' => 'Auxiliary Groups',
+                'lines' => [
+                    ['label' => 'WELFARE', 'codes' => ['4407'], 'always' => true],
+                    ['label' => 'CHILDREN CHURCH OFFERING', 'codes' => ['4403'], 'always' => true],
+                    ['label' => 'CHILD DEDICATION', 'codes' => ['4703'], 'always' => true],
+                    ['label' => 'HOUSE OF PRAISE A/G', 'codes' => ['4409'], 'always' => true],
+                    ['label' => 'MARANATHA A/G', 'codes' => ['4410'], 'always' => true],
+                    ['label' => 'WOMEN MINISTRY', 'codes' => ['4402'], 'always' => true],
+                    ['label' => 'MEN MINISTRY', 'codes' => ['4401'], 'always' => true],
+                    ['label' => "CHRIST AMBASSADORS (CA's)", 'codes' => ['4406'], 'always' => true],
+                    ['label' => 'UNKNOWN MOBILE MONEY LOCATION', 'codes' => ['4413'], 'always' => true],
+                    ['label' => 'MISSIONS DAY CELEBRATION', 'codes' => ['4709'], 'always' => true],
+                    ['label' => 'INTEREST RECEIVED', 'codes' => ['4711'], 'always' => true],
+                    ['label' => 'JOY FELLOWSHIP', 'codes' => ['4710'], 'always' => true],
+                ],
+                // Department and event expenses.
+                'expense_codes' => ['5101', '5103', '5104', '5105', '5314', '5315'],
+            ],
+        ],
+    ],
+
+    /*
      * A PDF that would list more entries than this is refused: it takes too long and too much
      * memory to make (800 take about 20 seconds). A week lists around a hundred.
      */

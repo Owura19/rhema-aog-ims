@@ -56,6 +56,15 @@
 
 <div style="max-width:1000px; margin:0 auto;">
 
+    @if($analysis['differences'])
+        <div class="alert alert-danger" style="display:block;" data-reconciliation>
+            <strong><i class="fas fa-triangle-exclamation"></i> The Analysis does not agree with the Weekly Returns. Do not sign this report yet.</strong>
+            @foreach($analysis['differences'] as $difference)
+                <div>{{ $difference['what'] }}: analysis GHS {{ $money($difference['analysis']) }}, returns GHS {{ $money($difference['page_one']) }}</div>
+            @endforeach
+        </div>
+    @endif
+
     <!-- Checks: shown first so the entries can be fixed before printing. They never block the report. -->
     @if(array_filter($checks))
         <div class="alert alert-warning" style="display:block;">
@@ -218,6 +227,13 @@
         <div class="card-body">
             @include('finance.partials.weekly-headings', ['page' => 'cover'])
             @include('finance.partials.weekly-cover')
+        </div>
+    </div>
+
+    <!-- Analysis -->
+    <div class="card" id="weekly-analysis" style="margin-top:20px;">
+        <div class="card-body">
+            @include('finance.partials.weekly-analysis', ['size' => '13px'])
         </div>
     </div>
 

@@ -30,6 +30,7 @@ class WeeklyReport
      *     receipts: list<array{note: string, key: ?string, label: string, amount: float, breakdown: list<array>, rows: list<array>}>,
      *     payments: list<array{note: string, key: ?string, label: string, amount: float, breakdown: list<array>, rows: list<array>}>,
      *     total_receipts: float, total_payments: float, balance: float,
+     *     transfers: list<array{date: string, from: string, to: string, amount: float, description: ?string}>,
      *     tithe: array{total: float, eighty: float, twenty: float},
      *     checks: array{no_ledger_entry: list<array>, income_on_expense_account: list<array>, payments_on_income_account: list<array>, outside_accounts: list<array>}
      * }
@@ -60,6 +61,7 @@ class WeeklyReport
 
         $moved = ['receipts' => [], 'payments' => []];   // side => account id => detail rows
         $outside = [];                                    // account id => entry id => money in/out, in pesewas
+        $transfers = [];
         $expected = array_merge(config('weekly_report.church_accounts'), config('weekly_report.unchecked_cash_accounts'));
 
         foreach ($entries as $entry) {
@@ -77,11 +79,16 @@ class WeeklyReport
                 }
             }
 
+            if ($transfer = $this->transfer($entry, $cashLines, $accounts)) {
+                $transfers[] = $transfer;
+            }
+
             if ($entry->source_type === 'bank_transfer') {
                 continue;
             }
 
             $tx = $transactions->get($this->transactionId($entry));
+            $payers = $this->payingAccounts($cashLines, $accounts);
 
             foreach ($otherLines as $line) {
                 $net = $this->pesewas($line->credit) - $this->pesewas($line->debit);
@@ -103,6 +110,7 @@ class WeeklyReport
                     'account_name'     => $account->name,
                     'transaction_id'   => $tx?->id,
                     'journal_entry_id' => $entry->id,
+                    'paid_from'        => $net < 0 ? $this->take($payers, -$net) : [],
                 ];
             }
         }
@@ -128,6 +136,7 @@ class WeeklyReport
             'total_receipts' => $this->cedis($totalIn),
             'total_payments' => $this->cedis($totalOut),
             'balance'        => $this->cedis($totalIn - $totalOut),
+            'transfers'      => $transfers,
             // The 80% share is what is left after the 20%, so the two always add up.
             'tithe'          => ['total' => $this->cedis($tithe), 'eighty' => $this->cedis($tithe - $twenty), 'twenty' => $this->cedis($twenty)],
             'checks'         => [
@@ -137,6 +146,63 @@ class WeeklyReport
                 'outside_accounts'           => $this->outsideAccounts($outside, $accounts, $transactions),
             ],
         ];
+    }
+
+    /** The money an entry moved from one cash or bank account to another, if it did. */
+    private function transfer(JournalEntry $entry, Collection $cashLines, Collection $accounts): ?array
+    {
+        $in = $cashLines->filter(fn ($l) => $this->pesewas($l->debit) > 0);
+        $out = $cashLines->filter(fn ($l) => $this->pesewas($l->credit) > 0);
+        if ($in->isEmpty() || $out->isEmpty()) {
+            return null;
+        }
+        $names = fn (Collection $lines) => $lines->map(fn ($l) => $accounts[$l->account_id]->name)->unique()->implode(', ');
+
+        return [
+            'date'        => $entry->entry_date->toDateString(),
+            'from'        => $names($out),
+            'to'          => $names($in),
+            'amount'      => $this->cedis(min(
+                $in->sum(fn ($l) => $this->pesewas($l->debit)),
+                $out->sum(fn ($l) => $this->pesewas($l->credit)),
+            )),
+            'description' => $entry->description,
+        ];
+    }
+
+    /**
+     * The cash and bank accounts an entry's payments came out of, with how much from each (in
+     * pesewas). Where no cash line was credited, the payment was kept back from money coming
+     * in, so it came out of the receiving account.
+     *
+     * @return list<array{string, int}> [account code, pesewas]
+     */
+    private function payingAccounts(Collection $cashLines, Collection $accounts): array
+    {
+        $side = $cashLines->contains(fn ($l) => $this->pesewas($l->credit) > 0) ? 'credit' : 'debit';
+
+        return $cashLines->map(fn ($l) => [$accounts[$l->account_id]->code, $this->pesewas($l->{$side})])
+            ->filter(fn (array $payer) => $payer[1] > 0)->values()->all();
+    }
+
+    /** Takes one payment out of the paying accounts, in order; says which account gave what. */
+    private function take(array &$payers, int $pesewas): array
+    {
+        $portions = [];
+        while ($pesewas > 0 && $payers) {
+            $part = min($pesewas, $payers[0][1]);
+            $portions[] = ['account_code' => $payers[0][0], 'amount' => $this->cedis($part)];
+            $pesewas -= $part;
+            $payers[0][1] -= $part;
+            if ($payers[0][1] === 0) {
+                array_shift($payers);
+            }
+        }
+        if ($pesewas > 0) {
+            $portions[] = ['account_code' => null, 'amount' => $this->cedis($pesewas)];
+        }
+
+        return $portions;
     }
 
     /** Ids (as keys) of the asset accounts under the cash group, at any depth. */

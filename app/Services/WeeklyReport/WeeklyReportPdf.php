@@ -6,15 +6,17 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as Document;
 
 /**
- * The Cover Note, Weekly Returns and Notes as one A4 document with page numbers. The
- * checks are not part of it.
+ * The Cover Note, Analysis, Weekly Returns and Notes as one A4 document with page numbers.
+ * The checks are not part of it.
  */
 class WeeklyReportPdf
 {
     /** @param array $report as built by WeeklyReport */
     public function make(array $report, string $title): Document
     {
-        $pdf = Pdf::loadView('finance.pdf.weekly-report', compact('report', 'title'))
+        $analysis = app(WeeklyAnalysis::class)->build($report);
+
+        $pdf = Pdf::loadView('finance.pdf.weekly-report', compact('report', 'analysis', 'title'))
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'DejaVu Sans')       // has the cedi sign
             ->setOption('isFontSubsettingEnabled', true)    // only the letters used, so a small file
