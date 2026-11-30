@@ -8,6 +8,7 @@ use App\Models\ChurchService;
 use App\Models\Harvest;
 use App\Exports\FinanceExport;
 use App\Services\HarvestLinker;
+use App\Services\Sms\PaymentTexts;
 use App\Services\TransactionLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -330,6 +331,9 @@ class FinanceController extends Controller
             throw $e;
         }
 
+        // Saved: now the receipt text. It catches its own errors.
+        app(PaymentTexts::class)->received($finance);
+
         return redirect()->route('finance.show', $finance)
             ->with('success', "Transaction {$finance->reference} recorded successfully!");
     }
@@ -418,6 +422,9 @@ class FinanceController extends Controller
         $cash = ($validated['cash_account_id'] ?? null) ?: $ledger->cashAccountId($finance);
         unset($validated['harvest_id'], $validated['pledge_id'], $validated['cash_account_id']);
 
+        $texts = app(PaymentTexts::class);
+        $before = $texts->snapshot($finance);
+
         DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment) {
             $wasHarvest = $finance->type === 'Harvest';
 
@@ -443,6 +450,8 @@ class FinanceController extends Controller
             ]);
         });
 
+        $texts->changed($before, $finance);
+
         return redirect()->route('finance.show', $finance)
             ->with('success', "Transaction {$finance->reference} updated successfully!");
     }
@@ -451,8 +460,14 @@ class FinanceController extends Controller
     {
         $ref = $finance->reference;
 
+        $texts = app(PaymentTexts::class);
+        $before = $texts->snapshot($finance);
+
         // The model's deleted hook removes the ledger entry and any linked pledge payment.
         DB::transaction(fn () => $finance->delete());
+
+        $texts->cancelled($before);
+
         return redirect()->route('finance.index')
             ->with('success', "Transaction {$ref} deleted.");
     }

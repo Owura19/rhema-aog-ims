@@ -287,7 +287,10 @@ class PledgeController extends Controller
         $validated['recorded_by'] = auth()->id();
 
         // Creating the payment auto-posts a finance transaction (see model)
-        $pledge->payments()->create($validated);
+        $payment = $pledge->payments()->create($validated);
+
+        // Saved: now the receipt text. It catches its own errors.
+        app(\App\Services\Sms\PaymentTexts::class)->received($payment->transaction()->first());
 
         return redirect()
             ->route('pledges.show', $pledge)
@@ -310,6 +313,9 @@ class PledgeController extends Controller
             'payment_method' => 'required|in:Cash,Mobile Money,Bank Transfer,Cheque,Other',
             'notes'          => 'nullable|string',
         ]);
+        $texts = app(\App\Services\Sms\PaymentTexts::class);
+        $before = $texts->snapshot($payment->transaction()->first());
+
         \Illuminate\Support\Facades\DB::transaction(function () use ($payment, $validated) {
             $payment->update($validated);
             // Keep a linked finance transaction, and its ledger entry, in sync
@@ -325,14 +331,21 @@ class PledgeController extends Controller
             }
         });
         optional($payment->pledge)->refreshStatus();
+        $texts->changed($before, $payment->transaction()->first());
+
         return redirect()->route('pledges.show', $pledge)->with('success', 'Payment updated.');
     }
 
     public function destroyPayment(Pledge $pledge, \App\Models\PledgePayment $payment)
     {
         abort_unless($payment->pledge_id === $pledge->id, 404);
+        $texts = app(\App\Services\Sms\PaymentTexts::class);
+        $before = $texts->snapshot($payment->transaction()->first());
+
         // Model's deleted() hook voids any linked transaction and refreshes status
         $payment->delete();
+        $texts->cancelled($before);
+
         return redirect()->route('pledges.show', $pledge)->with('success', 'Payment deleted.');
     }
     // ── CANCEL A PLEDGE ─────────────────────────────────────────
