@@ -21,6 +21,11 @@
                 <label class="form-label">Voucher Date <span style="color:red;">*</span></label>
                 <input type="date" name="voucher_date" value="{{ old('voucher_date', \Carbon\Carbon::parse($voucher->voucher_date)->toDateString()) }}" class="form-control" required>
             </div>
+            <div style="grid-column:span 2;">
+                <label class="form-label" for="paper_voucher_no">Paper voucher no.</label>
+                <input type="text" name="paper_voucher_no" id="paper_voucher_no" value="{{ old('paper_voucher_no', $voucher->paper_voucher_no) }}" maxlength="30" class="form-control {{ $errors->has('paper_voucher_no') ? 'is-invalid' : '' }}">
+                <div style="font-size:12px;color:#94a3b8;margin-top:4px;">The number written on the paper voucher</div>
+            </div>
             <div>
                 <label class="form-label">Payee (Pay To) <span style="color:red;">*</span></label>
                 <input type="text" name="payee" value="{{ old('payee', $voucher->payee) }}" class="form-control" required>

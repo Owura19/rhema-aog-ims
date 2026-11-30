@@ -10,6 +10,34 @@
 
 <div class="grid-3">
 
+    <!-- Weekly Report -->
+    @can('view weekly report')
+    <a href="{{ route('finance.weekly-report') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
+        <div class="card-body">
+            <div class="stat-icon" style="background:#e0f2fe; margin-bottom:14px;">
+                <i class="fas fa-calendar-week" style="color:#0284c7;"></i>
+            </div>
+            <div style="font-weight:700; color:#1e293b; font-size:16px; margin-bottom:6px;">Weekly Report</div>
+            <div style="color:#64748b; font-size:13px; line-height:1.5;">The weekly returns: receipts, payments and cash for one or two weeks, with entries to check first.</div>
+            <div style="color:#0284c7; font-size:13px; font-weight:600; margin-top:14px;">Open report <i class="fas fa-arrow-right" style="font-size:11px;"></i></div>
+        </div>
+    </a>
+    @endcan
+
+    <!-- Opening Balances -->
+    @role('Super Admin')
+    <a href="{{ route('finance.opening-balances') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
+        <div class="card-body">
+            <div class="stat-icon" style="background:#e0f2fe; margin-bottom:14px;">
+                <i class="fas fa-scale-balanced" style="color:#0284c7;"></i>
+            </div>
+            <div style="font-weight:700; color:#1e293b; font-size:16px; margin-bottom:6px;">Opening Balances</div>
+            <div style="color:#64748b; font-size:13px; line-height:1.5;">What each cash and bank account held at the start, brought forward into the books.</div>
+            <div style="color:#0284c7; font-size:13px; font-weight:600; margin-top:14px;">Open <i class="fas fa-arrow-right" style="font-size:11px;"></i></div>
+        </div>
+    </a>
+    @endrole
+
     <!-- Income & Expenditure Statement -->
     <a href="{{ route('finance.statement') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
         <div class="card-body">

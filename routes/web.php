@@ -413,6 +413,18 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/accounts/{account}/toggle', [\App\Http\Controllers\AccountController::class, 'toggleActive'])->name('accounts.toggle');
     });
 
+    // WEEKLY REPORT — 'view weekly report' (Super Admin, Finance Officer, Pastor)
+    Route::middleware('permission:view weekly report')->group(function () {
+        Route::get('/weekly-report', [\App\Http\Controllers\WeeklyReportController::class, 'show'])->name('finance.weekly-report');
+        Route::get('/weekly-report/pdf', [\App\Http\Controllers\WeeklyReportController::class, 'pdf'])->name('finance.weekly-report.pdf');
+    });
+
+    // OPENING BALANCES of the cash and bank accounts — Super Admin only
+    Route::middleware('role:Super Admin')->group(function () {
+        Route::get('/opening-balances', [\App\Http\Controllers\OpeningBalanceController::class, 'edit'])->name('finance.opening-balances');
+        Route::put('/opening-balances', [\App\Http\Controllers\OpeningBalanceController::class, 'update'])->name('finance.opening-balances.update');
+    });
+
     // Financial Reports
     Route::middleware('permission:view finance')->group(function () {
         Route::get('/financial-reports', [\App\Http\Controllers\FinancialReportController::class, 'hub'])->name('finance.reports-hub');

@@ -8,7 +8,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * The roles and permissions production has (11 roles, 39 permissions).
+ * The roles and permissions production has (11 roles, 40 permissions).
  * Kept in line with production: RolesAndPermissionsSeederTest checks a fresh
  * seed gives exactly these sets. New permissions reach production through a
  * migration; add them here too so fresh installs match.
@@ -85,6 +85,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'publish day-born offering',
             'view day-born offering',
 
+            // Weekly financial report (production: migration 2026_11_30_100100_add_weekly_report_permission)
+            'view weekly report',
+
             // Reports
             'view reports',
 
@@ -127,6 +130,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'moderate community',
             'manage announcements',
             'view day-born offering',
+            'view weekly report',
         ]);
 
         // Head of Department (HOD)
@@ -196,6 +200,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'record day-born offering',
             'publish day-born offering',
             'view day-born offering',
+            'view weekly report',
         ]);
 
         // Office Staff

@@ -17,8 +17,8 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices and the SMS log (46 routes), plus the key-authenticated biometric bridge API
- * (2 routes, own test).
+ * biometric devices, the SMS log, the weekly report and opening balances (50 routes), plus the
+ * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
  * exact role -> permission sets that production has today.
@@ -40,7 +40,7 @@ class RoutePermissionsTest extends TestCase
             'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
             'manage attendance', 'manage cell groups', 'manage pledges', 'manage roles', 'manage settings', 'manage users',
             'view attendance', 'view cell groups', 'view events', 'view finance', 'view members', 'view pledges',
-            'view reports', 'view visitors',
+            'view reports', 'view visitors', 'view weekly report',
         ],
         self::OFFICE_STAFF => [
             'create finance', 'create members', 'edit members',
@@ -101,6 +101,14 @@ class RoutePermissionsTest extends TestCase
         'loans.update'      => ['PUT',  ['loan'], [self::SUPER_ADMIN]],
         'loans.adjust'      => ['POST', ['loan'], [self::SUPER_ADMIN]],
         'loans.recalculate' => ['POST', ['loan'], [self::SUPER_ADMIN]],
+
+        // Weekly report — 'view weekly report' (not Office Staff, although they see other finance pages)
+        'finance.weekly-report' => ['GET', [], [self::SUPER_ADMIN]],
+        'finance.weekly-report.pdf' => ['GET', [], [self::SUPER_ADMIN]],
+
+        // Opening balances — Super Admin only (role middleware)
+        'finance.opening-balances'        => ['GET', [], [self::SUPER_ADMIN]],
+        'finance.opening-balances.update' => ['PUT', [], [self::SUPER_ADMIN]],
 
         // Biometric devices — Super Admin only (role middleware; incl. the connection key and reprocess actions)
         'devices.index'        => ['GET',    [],         [self::SUPER_ADMIN]],
@@ -163,14 +171,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/relationships#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(46, $expected);
+        $this->assertCount(50, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {
