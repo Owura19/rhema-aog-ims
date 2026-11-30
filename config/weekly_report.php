@@ -23,8 +23,31 @@ return [
     /* Other cash accounts that money is expected to pass through, so no warning: Cash on Hand. */
     'unchecked_cash_accounts' => ['1100'],
 
-    /* The headings printed at the top of the report, above the title line. */
-    'headings' => ['ASSEMBLIES OF GOD, GHANA', 'RHEMA ASSEMBLY, ATONSU CENTRAL', 'STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS'],
+    /* The church's headings, printed at the top of every page, above that page's own heading. */
+    'church_headings' => ['ASSEMBLIES OF GOD, GHANA', 'RHEMA ASSEMBLY, ATONSU CENTRAL'],
+
+    /* Each page's own heading; the title line follows it. */
+    'page_headings' => [
+        'returns' => 'STATEMENT OF WEEKLY RECEIPTS AND PAYMENTS',
+        'notes'   => 'NOTES TO WEEKLY RETURNS',
+        'cover'   => 'WEEKLY FINANCIAL REPORT',
+    ],
+
+    /* Page 3, in the workbook's wording ("RCEIPT" there is corrected). */
+    'cover' => [
+        'section'        => 'FINANCIAL REPORT',
+        'total_receipts' => 'TOTAL RECEIPT:',
+        'total_payments' => 'LESS: CASH PAYMENTS',
+        'balance'        => 'CASH & CASH EQUIVALENT',
+        'signatures'     => ['ACCOUNTANT', 'TREASURER', 'FINANCE MANAGER'], // side by side
+        'auditor'        => 'AUDITOR',                                      // below them
+    ],
+
+    /*
+     * A PDF that would list more entries than this is refused: it takes too long and too much
+     * memory to make (800 take about 20 seconds). A week lists around a hundred.
+     */
+    'pdf_max_entries' => 800,
 
     'receipts' => [
         ['key' => 'tithes', 'label' => 'Tithes', 'codes' => ['4200']],

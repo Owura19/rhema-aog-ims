@@ -125,15 +125,16 @@
         </div>
     @endif
 
+    <div class="toolbar" style="justify-content:flex-end; margin-bottom:14px;">
+        <a href="{{ route('finance.weekly-report.pdf', ['from' => $from, 'to' => $to, 'title' => $title]) }}" class="btn-primary toolbar-main">
+            <i class="fas fa-file-pdf"></i> Download PDF
+        </a>
+    </div>
+
     <!-- Page 1: Weekly Returns -->
     <div class="card" id="weekly-returns">
         <div class="card-body">
-            <div style="text-align:center; border-bottom:2px solid #1a3c5e; padding-bottom:14px; margin-bottom:14px; color:#1a3c5e;">
-                @foreach(config('weekly_report.headings') as $heading)
-                    <div style="font-size:15px; font-weight:800;">{{ $heading }}</div>
-                @endforeach
-                <div style="font-size:14px; margin-top:4px;">{{ $title }}</div>
-            </div>
+            @include('finance.partials.weekly-headings', ['page' => 'returns'])
 
             <table style="width:100%; border-collapse:collapse; font-size:14px;">
                 <thead>
@@ -174,10 +175,7 @@
     <!-- Page 2: Notes to Weekly Returns -->
     <div class="card" id="weekly-notes" style="margin-top:20px;">
         <div class="card-body">
-            <div style="text-align:center; border-bottom:2px solid #1a3c5e; padding-bottom:14px; margin-bottom:6px; color:#1a3c5e;">
-                <div style="font-size:15px; font-weight:800;">NOTES TO WEEKLY RETURNS</div>
-                <div style="font-size:14px; margin-top:4px;">{{ $title }}</div>
-            </div>
+            @include('finance.partials.weekly-headings', ['page' => 'notes'])
 
             @foreach(['receipts' => 'Giver', 'payments' => 'Paid to'] as $side => $who)
                 @foreach($report[$side] as $line)
@@ -212,6 +210,14 @@
             @if(! $report['receipts'] && ! $report['payments'])
                 <p style="color:#94a3b8; text-align:center; padding:20px 0;">No entries in this period, so there are no notes.</p>
             @endif
+        </div>
+    </div>
+
+    <!-- Page 3: Cover Note -->
+    <div class="card" id="weekly-cover" style="margin-top:20px;">
+        <div class="card-body">
+            @include('finance.partials.weekly-headings', ['page' => 'cover'])
+            @include('finance.partials.weekly-cover')
         </div>
     </div>
 

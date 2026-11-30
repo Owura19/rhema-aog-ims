@@ -411,6 +411,7 @@ Route::middleware(['auth'])->group(function () {
     // WEEKLY REPORT — 'view weekly report' (Super Admin, Finance Officer, Pastor)
     Route::middleware('permission:view weekly report')->group(function () {
         Route::get('/weekly-report', [\App\Http\Controllers\WeeklyReportController::class, 'show'])->name('finance.weekly-report');
+        Route::get('/weekly-report/pdf', [\App\Http\Controllers\WeeklyReportController::class, 'pdf'])->name('finance.weekly-report.pdf');
     });
 
     // Financial Reports

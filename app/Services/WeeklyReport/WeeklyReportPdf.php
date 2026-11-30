@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Services\WeeklyReport;
+
+use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as Document;
+
+/** Pages 1 to 3 as one A4 document with page numbers. The checks are not part of it. */
+class WeeklyReportPdf
+{
+    /** @param array $report as built by WeeklyReport */
+    public function make(array $report, string $title): Document
+    {
+        $pdf = Pdf::loadView('finance.pdf.weekly-report', compact('report', 'title'))
+            ->setPaper('a4', 'portrait')
+            ->setOption('defaultFont', 'DejaVu Sans')       // has the cedi sign
+            ->setOption('isFontSubsettingEnabled', true)    // only the letters used, so a small file
+            ->setOption('isRemoteEnabled', false);
+        $pdf->render();
+
+        // Written on the finished pages, when their number is known.
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
+        $size = 8;
+        $width = $dompdf->getFontMetrics()->getTextWidth('Page 88 of 88', $font, $size);
+        $canvas->page_text(($canvas->get_width() - $width) / 2, $canvas->get_height() - 30, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, $size, [0.4, 0.45, 0.55]);
+
+        return $pdf;
+    }
+}

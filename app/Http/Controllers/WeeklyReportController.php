@@ -4,15 +4,75 @@ namespace App\Http\Controllers;
 
 use App\Services\WeeklyReport\CashGroupMissing;
 use App\Services\WeeklyReport\WeeklyReport;
+use App\Services\WeeklyReport\WeeklyReportPdf;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 class WeeklyReportController extends Controller
 {
-    /** Page 1 of the weekly report: receipts and payments, with the entries to check first. */
+    /** The report on screen: the entries to check first, then pages 1 to 3. */
     public function show(Request $request, WeeklyReport $weekly)
+    {
+        $chosen = $this->chosen($request);
+        if ($chosen instanceof RedirectResponse) {
+            return $chosen;
+        }
+
+        try {
+            $report = $weekly->build($chosen['from'], $chosen['to']);
+        } catch (CashGroupMissing $e) {
+            $report = null;
+            $problem = $e->getMessage();
+        }
+
+        return view('finance.weekly-report', $chosen + [
+            'report'  => $report,
+            'periods' => $this->periods(),
+            'problem' => $problem ?? null,
+        ]);
+    }
+
+    /** Pages 1 to 3 as a PDF, for the same dates and title as the screen. */
+    public function pdf(Request $request, WeeklyReport $weekly, WeeklyReportPdf $document)
+    {
+        $chosen = $this->chosen($request);
+        if ($chosen instanceof RedirectResponse) {
+            return $chosen;
+        }
+        ['from' => $from, 'to' => $to, 'title' => $title] = $chosen;
+        $screen = redirect()->route('finance.weekly-report', compact('from', 'to', 'title'));
+
+        try {
+            $report = $weekly->build($from, $to);
+        } catch (CashGroupMissing) {
+            return $screen;   // the screen says what is wrong
+        }
+
+        // Tithe entries are not listed in the PDF, so they do not count.
+        $entries = collect($report['receipts'])->merge($report['payments'])
+            ->reject(fn (array $line) => $line['key'] === 'tithes')
+            ->sum(fn (array $line) => count($line['rows']));
+        $most = config('weekly_report.pdf_max_entries');
+        if ($entries > $most) {
+            return $screen->withErrors(['pdf' => 'These dates have ' . number_format($entries) . ' entries, too many for a PDF (at most '
+                . number_format($most) . '). Choose a shorter period.']);
+        }
+
+        $this->allowMemory();
+
+        return $document->make($report, $title)->download("Weekly-Report-{$from}-to-{$to}.pdf");
+    }
+
+    /**
+     * The dates and title asked for (last week by default), or the way back to the plain
+     * screen, which cannot fail, when they are not usable.
+     *
+     * @return array{from: string, to: string, title: string, autoTitle: string}|RedirectResponse
+     */
+    private function chosen(Request $request): array|RedirectResponse
     {
         $validator = Validator::make($request->query(), [
             'from'       => ['nullable', 'required_with:to', 'date_format:Y-m-d'],
@@ -21,29 +81,26 @@ class WeeklyReportController extends Controller
             'auto_title' => ['nullable', 'string', 'max:150'],
         ], [], ['from' => 'From date', 'to' => 'To date']);
 
-        // Back to the plain page (which cannot fail), keeping what was typed.
         if ($validator->fails()) {
             return redirect()->route('finance.weekly-report')->withErrors($validator)->withInput();
         }
 
-        $periods = ['Last week' => $this->lastWeeks(1), 'Last two weeks' => $this->lastWeeks(2)];
         [$from, $to] = $request->filled('from')
             ? [$request->query('from'), $request->query('to')]
-            : $periods['Last week'];
+            : $this->periods()['Last week'];
 
         // A title left as it was suggested follows the dates; a typed one is kept.
         $autoTitle = $this->suggestedTitle($from, $to);
         $typed = trim((string) $request->query('title'));
         $title = $typed === '' || $typed === $request->query('auto_title') ? $autoTitle : $typed;
 
-        try {
-            $report = $weekly->build($from, $to);
-        } catch (CashGroupMissing $e) {
-            $report = null;
-            $problem = $e->getMessage();
-        }
+        return compact('from', 'to', 'title', 'autoTitle');
+    }
 
-        return view('finance.weekly-report', compact('report', 'periods', 'from', 'to', 'title', 'autoTitle') + ['problem' => $problem ?? null]);
+    /** The shortcuts: label => [From, To]. */
+    private function periods(): array
+    {
+        return ['Last week' => $this->lastWeeks(1), 'Last two weeks' => $this->lastWeeks(2)];
     }
 
     /** The last $weeks complete weeks, Monday to Sunday, before the current one. */
@@ -66,5 +123,14 @@ class WeeklyReportController extends Controller
             $days === 14 => "For the two weeks ending {$date($end)}",
             default      => "For the period {$date($start)} to {$date($end)}",
         };
+    }
+
+    /** A long report needs more than PHP's usual memory to lay out. Never lowers the limit. */
+    private function allowMemory(): void
+    {
+        $limit = (string) ini_get('memory_limit');
+        if ($limit !== '-1' && ini_parse_quantity($limit) < ini_parse_quantity('512M')) {
+            ini_set('memory_limit', '512M');
+        }
     }
 }

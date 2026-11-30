@@ -551,7 +551,7 @@
         <a href="{{ route('accounts.index') }}" class="sidebar-link {{ request()->routeIs('accounts.*') ? 'active' : '' }}">
             <i class="fas fa-sitemap"></i> Chart of Accounts
         </a>
-        <a href="{{ route('finance.reports-hub') }}" class="sidebar-link {{ request()->routeIs('finance.reports-hub') || request()->routeIs('finance.statement') || request()->routeIs('finance.income-note') || request()->routeIs('finance.expenditure-note') || request()->routeIs('finance.budget.report') || request()->routeIs('finance.weekly-report') ? 'active' : '' }}">
+        <a href="{{ route('finance.reports-hub') }}" class="sidebar-link {{ request()->routeIs('finance.reports-hub') || request()->routeIs('finance.statement') || request()->routeIs('finance.income-note') || request()->routeIs('finance.expenditure-note') || request()->routeIs('finance.budget.report') || request()->routeIs('finance.weekly-report*') ? 'active' : '' }}">
             <i class="fas fa-chart-pie"></i> Financial Reports
         </a>
     </div>

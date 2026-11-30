@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans and
- * biometric devices and the weekly report (46 routes), plus the key-authenticated biometric bridge API (2 routes, own test).
+ * biometric devices and the weekly report (47 routes), plus the key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
  * exact role -> permission sets that production has today.
@@ -103,6 +103,7 @@ class RoutePermissionsTest extends TestCase
 
         // Weekly report — 'view weekly report' (not Office Staff, although they see other finance pages)
         'finance.weekly-report' => ['GET', [], [self::SUPER_ADMIN]],
+        'finance.weekly-report.pdf' => ['GET', [], [self::SUPER_ADMIN]],
 
         // Biometric devices — Super Admin only (role middleware; incl. the connection key and reprocess actions)
         'devices.index'        => ['GET',    [],         [self::SUPER_ADMIN]],
@@ -169,7 +170,7 @@ class RoutePermissionsTest extends TestCase
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(46, $expected);
+        $this->assertCount(47, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {
