@@ -131,23 +131,31 @@ class MemberController extends Controller
     // ── UPDATE ───────────────────────────────────────────────────
     public function update(Request $request, Member $member)
     {
-        // Mirror the same validation your store() uses.
-        // Adjust field names/rules here if your store() differs.
+        // Only validated fields are saved: every field on the edit form needs a rule here.
+        // Length limits are deliberately loose, so older records can still be saved.
         $validated = $request->validate([
             'first_name'      => 'required|string|max:255',
             'last_name'       => 'required|string|max:255',
+            'other_name'      => 'nullable|string|max:255',
+            'emergency_contact_name'  => 'nullable|string|max:255',
+            'emergency_contact_phone' => 'nullable|string|max:255',
+            // Not nullable: the database requires a status.
+            'membership_status'       => 'sometimes|required|string|max:255|in:Active,Inactive,Visitor,Transferred,Deceased',
+            'date_joined'     => 'nullable|date',
+            'date_baptized'   => 'nullable|date',
+            'notes'           => 'nullable|string|max:16000',
             'gender'          => 'nullable|string',
             'date_of_birth'   => 'nullable|date',
             'marital_status'  => 'nullable|string',
             'phone'           => 'nullable|string|max:30',
             'alt_phone'       => 'nullable|string|max:30',
-            'email'           => 'nullable|email|max:255',
+            // Unique in the database (deleted members included), apart from this member's own.
+            'email'           => ['nullable', 'email', 'max:255', \Illuminate\Validation\Rule::unique('members', 'email')->ignore($member->id)],
             'residential_address' => 'nullable|string',
             'digital_address' => 'nullable|string|max:100',
             'occupation'      => 'nullable|string|max:255',
             'employer'        => 'nullable|string|max:255',
             'member_type'     => 'nullable|string',
-            'status'          => 'nullable|string',
             'family_id'       => 'nullable|exists:families,id',
             'family_role'     => 'nullable|string|max:50',
             // The edit form has always had this field, but it was never validated or saved.
