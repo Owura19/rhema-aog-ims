@@ -65,6 +65,7 @@ class MemberEditFormTest extends TestCase
             'family_id'               => (string) Family::create(['family_name' => 'Owusu'])->id,
             'family_role'             => 'Spouse',
             'fingerprint_id'          => '42',
+            'sms_opt_out'             => '1',
             'notes'                   => "Sings in the choir.\nPrefers calls after 5pm.",
         ];
     }
