@@ -216,7 +216,14 @@ class LoanService
     /** What the ledger says is owed on the loan's liability account (for the check on the loan page). */
     public function ledgerBalance(Loan $loan): float
     {
-        $sums = DB::table('journal_lines')->where('account_id', $loan->liability_account_id)
+        return $this->accountBalance((int) $loan->liability_account_id);
+    }
+
+    /** What the ledger says is owed on a liability account, now or at the end of the day $asAt. */
+    public function accountBalance(int $accountId, ?string $asAt = null): float
+    {
+        $sums = DB::table('journal_lines')->where('account_id', $accountId)
+            ->when($asAt, fn ($q) => $q->whereIn('journal_entry_id', DB::table('journal_entries')->whereDate('entry_date', '<=', $asAt)->select('id')))
             ->selectRaw('COALESCE(SUM(credit),0) c, COALESCE(SUM(debit),0) d')->first();
 
         return round((float) $sums->c - (float) $sums->d, 2);

@@ -153,6 +153,13 @@ class WeeklyReport
         ];
     }
 
+    /** @return Collection<int, array> the payment rows of a built report that are loan repayments */
+    public static function loanRepayments(array $report): Collection
+    {
+        return collect($report['payments'])->flatMap(fn (array $line) => $line['rows'])
+            ->where('source_type', 'loan_repayment')->values();
+    }
+
     /** The money an entry moved from one cash or bank account to another, if it did. */
     private function transfer(JournalEntry $entry, Collection $cashLines, Collection $accounts): ?array
     {

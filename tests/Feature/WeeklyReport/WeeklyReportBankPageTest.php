@@ -538,7 +538,7 @@ class WeeklyReportBankPageTest extends TestCase
         $this->assertFalse($bank['loan_withdrawals']);
     }
 
-    /** Fixed figures that held before the bank page's rule changed: the other pages did not move. */
+    /** The bank page's rule moved nothing elsewhere; only the Cover Note has its own way of counting. */
     public function test_the_other_pages_still_count_the_repayment_as_a_payment(): void
     {
         $this->loanWeek();
@@ -558,7 +558,7 @@ class WeeklyReportBankPageTest extends TestCase
 
         $page = $this->screen();
         $cover = $this->text($page, '//*[@id="weekly-cover"]');
-        foreach (['1,100.00', '430.00', '670.00'] as $figure) {
+        foreach (['1,100.00', '30.00', '1,070.00'] as $figure) {   // the Cover Note leaves the repayment out
             $this->assertStringContainsString($figure, $cover);
         }
         $this->assertStringContainsString('Loan from the credit union', $this->text($page, '//*[@id="weekly-returns"]'));

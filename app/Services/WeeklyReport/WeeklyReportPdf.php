@@ -17,8 +17,9 @@ class WeeklyReportPdf
         $analysis = app(WeeklyAnalysis::class)->build($report);
 
         $bank = app(WeeklyBankBalances::class)->build($report, $analysis);
+        $coverNote = app(WeeklyCover::class)->build($report);
 
-        $pdf = Pdf::loadView('finance.pdf.weekly-report', compact('report', 'analysis', 'bank', 'title'))
+        $pdf = Pdf::loadView('finance.pdf.weekly-report', compact('report', 'analysis', 'bank', 'coverNote', 'title'))
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'DejaVu Sans')       // has the cedi sign
             ->setOption('isFontSubsettingEnabled', true)    // only the letters used, so a small file

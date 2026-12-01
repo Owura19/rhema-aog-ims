@@ -12,16 +12,24 @@
     </tr>
     <tr data-cover="total_receipts">
         <td style="padding:10px 8px 10px 0;">{{ $cover['total_receipts'] }}</td>
-        <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($report['total_receipts'], 2) }}</td>
+        <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($coverNote['total_receipts'], 2) }}</td>
     </tr>
     <tr data-cover="total_payments" style="color:#b91c1c;">
         <td style="padding:10px 8px 10px 0;">{{ $cover['total_payments'] }}</td>
-        <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($report['total_payments'], 2) }}</td>
+        <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($coverNote['total_payments'], 2) }}</td>
     </tr>
     <tr data-cover="balance">
         <td style="padding:10px 8px 10px 0;">{{ $cover['balance'] }}</td>
-        <td style="text-align:right; padding:10px 0; white-space:nowrap; border-top:1px solid #1e293b; border-bottom:3px double #1e293b;">{{ number_format($report['balance'], 2) }}</td>
+        <td style="text-align:right; padding:10px 0; white-space:nowrap; border-top:1px solid #1e293b; border-bottom:3px double #1e293b;">{{ number_format($coverNote['balance'], 2) }}</td>
     </tr>
+    @if($coverNote['loan_balance'] !== null)
+        {{-- the gap keeps this amount's line apart from the double line above it --}}
+        <tr><td colspan="2" style="height:6px;"></td></tr>
+        <tr data-cover="loan_balance">
+            <td style="padding:10px 8px 10px 0;">{{ $cover['loan_balance'] }}</td>
+            <td style="text-align:right; padding:10px 0; white-space:nowrap; border-top:1px solid #1e293b; border-bottom:3px double #1e293b;">{{ number_format($coverNote['loan_balance'], 2) }}</td>
+        </tr>
+    @endif
 </table>
 
 <table data-signatures style="width:100%; border-collapse:collapse; margin-top:48px; text-align:center; font-weight:bold; table-layout:fixed;">

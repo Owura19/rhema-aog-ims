@@ -34,12 +34,17 @@ return [
         'cover'   => 'WEEKLY FINANCIAL REPORT',
     ],
 
-    /* Page 3, in the workbook's wording ("RCEIPT" there is corrected). */
+    /*
+     * Page 3, in the workbook's wording ("RCEIPT" there is corrected). Its cash payments leave
+     * out loan repayments; under the cash line is what is still owed on `loan_account_code`.
+     */
     'cover' => [
         'section'        => 'FINANCIAL REPORT',
         'total_receipts' => 'TOTAL RECEIPT:',
         'total_payments' => 'LESS: CASH PAYMENTS',
         'balance'        => 'CASH & CASH EQUIVALENT',
+        'loan_balance'   => 'TEMPLE CONSTRUCTION LOAN BALANCE',
+        'loan_account_code' => '2100',                                  // Loans Payable
         'signatures'     => ['ACCOUNTANT', 'TREASURER', 'FINANCE MANAGER'], // side by side
         'auditor'        => 'AUDITOR',                                      // below them
     ],

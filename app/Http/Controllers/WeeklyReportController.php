@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\WeeklyReport\CashGroupMissing;
 use App\Services\WeeklyReport\WeeklyAnalysis;
 use App\Services\WeeklyReport\WeeklyBankBalances;
+use App\Services\WeeklyReport\WeeklyCover;
 use App\Services\WeeklyReport\WeeklyReport;
 use App\Services\WeeklyReport\WeeklyReportPdf;
 use Carbon\CarbonImmutable;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Validator;
 class WeeklyReportController extends Controller
 {
     /** The report on screen: the entries to check first, then its pages in the PDF's order. */
-    public function show(Request $request, WeeklyReport $weekly, WeeklyAnalysis $analysis, WeeklyBankBalances $bank)
+    public function show(Request $request, WeeklyReport $weekly, WeeklyAnalysis $analysis, WeeklyBankBalances $bank, WeeklyCover $cover)
     {
         $chosen = $this->chosen($request);
         if ($chosen instanceof RedirectResponse) {
@@ -36,6 +37,7 @@ class WeeklyReportController extends Controller
             'report'   => $report,
             'analysis' => $placed,
             'bank'     => $report ? $bank->build($report, $placed) : null,
+            'coverNote' => $report ? $cover->build($report) : null,
             'periods'  => $this->periods(),
             'problem'  => $problem ?? null,
         ]);

@@ -176,7 +176,7 @@ class WeeklyBankBalances
 
         // The analysis takes a loan repayment off the net of the account that paid it. Here it
         // is a withdrawal instead, so it goes back into the deposit.
-        foreach ($this->loanRepayments($report) as $paid) {
+        foreach (WeeklyReport::loanRepayments($report)->flatMap(fn (array $row) => $row['paid_from']) as $paid) {
             $code = $pageCode[$paid['account_code']] ?? null;
             if ($code === null) {
                 continue;   // not paid from one of these accounts
@@ -210,15 +210,6 @@ class WeeklyBankBalances
         }
 
         return $moved;
-    }
-
-    /** @return list<array{account_code: ?string, amount: float}> what each loan repayment took from which account */
-    private function loanRepayments(array $report): array
-    {
-        return collect($report['payments'])->flatMap(fn (array $line) => $line['rows'])
-            ->where('source_type', 'loan_repayment')
-            ->flatMap(fn (array $row) => $row['paid_from'])
-            ->values()->all();
     }
 
     /** The 20% of the tithe, taken from each week's tithe total in turn, in pesewas. */
