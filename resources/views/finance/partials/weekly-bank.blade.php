@@ -33,13 +33,16 @@
 </table>
 </div>
 
-@if($received->isNotEmpty())
+@if($received->isNotEmpty() || $bank['loan_withdrawals'])
     <div data-footnotes style="font-size:{{ $size }}; margin-top:8px;">
         @foreach($received as $row)
             @foreach($row['received'] as $part)
                 <div>* {{ $row['name'] }}: the deposit includes GHS {{ number_format($part['amount'], 2) }} transferred from {{ $part['from'] }}.</div>
             @endforeach
         @endforeach
+        @if($bank['loan_withdrawals'])
+            <div data-loan-note>Withdrawal includes loan repayment taken by the credit union.</div>
+        @endif
     </div>
 @endif
 

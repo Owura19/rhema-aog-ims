@@ -3,9 +3,12 @@
 namespace Tests\Feature\WeeklyReport;
 
 use App\Models\Account;
+use App\Models\Loan;
+use App\Models\LoanRepayment;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\LedgerService;
+use App\Services\Loans\LoanService;
 use App\Services\OpeningBalances;
 use App\Services\TransactionLedger;
 use App\Services\WeeklyReport\WeeklyAnalysis;
@@ -410,6 +413,198 @@ class WeeklyReportBankPageTest extends TestCase
         $this->assertStringContainsString('AUTHENTICATE BY: AUDITOR', $bank);
         $this->assertStringNotContainsString('should hold', implode(' ', $pages));   // the screen note
         $this->assertStringNotContainsString('OCTOBER 2026 ANALYSIS', $bank);       // it has its own page
+    }
+
+    // ── loan repayments ───────────────────────────────────────
+
+    private const FOOTNOTE = 'Withdrawal includes loan repayment taken by the credit union.';
+
+    /** A credit union loan that takes Harvest money, by default from the account it was paid into. */
+    private function loan(float $owed, array $more = []): Loan
+    {
+        $this->account('2000', 'LIABILITIES', 'Liability', null, true);
+        $this->account('2100', 'Loan from the credit union', 'Liability', '2000');
+        $this->account('3000', 'EQUITY', 'Equity', null, true);
+        $this->account('4300', 'Income 4300', 'Income');
+        $service = app(LoanService::class);
+
+        return $service->create($more + [
+            'lender' => 'CU', 'liability_account_id' => $this->a['2100']->id, 'opening_balance' => $owed, 'opening_date' => '2026-01-01',
+            'opening_counter_account_id' => $service->openingEquityAccount()->id, 'repayment_start_date' => '2026-01-01',
+            'counted_types' => ['Harvest'], 'repayment_source' => Loan::SOURCE_RECEIVED,
+        ], User::factory()->create()->id);
+    }
+
+    private function harvest(string $amount, string $date = '2026-10-07', ?string $cash = '1536'): void
+    {
+        $tx = Transaction::create([
+            'type' => 'Harvest', 'category' => 'Income', 'account_id' => $this->a['4300']->id, 'amount' => $amount,
+            'transaction_date' => $date, 'payment_method' => 'Cash', 'status' => 'Confirmed',
+        ]);
+        if ($cash) {
+            app(TransactionLedger::class)->repost($tx, $this->a[$cash]->id);
+        }
+    }
+
+    /** Harvest 1,000 into the Harvest account, 400 of it taken for the loan, with tithe and spending beside it. */
+    private function loanWeek(): void
+    {
+        $this->loan(400);
+        $this->open(['1523' => 100, '1536' => 5]);
+        $this->harvest('1000.00');
+        $this->tx('4200', '100.00');
+        $this->tx('5201', '30.00', cash: '1523');
+    }
+
+    public function test_a_repayment_of_all_the_harvest_money_shows_as_deposit_and_withdrawal(): void
+    {
+        $this->loan(5000);
+        $this->open(['1523' => 100]);   // so the Harvest account starts at 0.00
+        $this->harvest('1000.00');
+
+        $bank = $this->bank();
+
+        $this->assertSame(['1536' => [0.0, 1000.0, 1000.0, 0.0]], $this->rows($bank, ['1536']));
+        $this->assertSame(['bf' => 100.0, 'deposit' => 1000.0, 'withdrawal' => 1000.0, 'balance' => 100.0], $bank['totals']);
+        $this->assertTrue($bank['loan_withdrawals']);
+    }
+
+    public function test_a_repayment_smaller_than_the_receipts_beside_spending_and_transfers(): void
+    {
+        $this->loanWeek();
+        $this->transfer('1536', '1522', 50);
+
+        $bank = $this->bank();
+
+        $this->assertSame([
+            // code        b/f    deposit  withdrawal  balance
+            '1523' => [100.0, 50.0, 0.0, 150.0],        // 80 of tithe less 30 paid from it: still netted
+            '1522' => [0.0, 50.0, 0.0, 50.0],
+            '1536' => [5.0, 1000.0, 450.0, 555.0],      // the repayment and the transfer
+            '1527' => [0.0, 20.0, 0.0, 20.0],
+        ], array_replace(array_flip(['1523', '1522', '1536', '1527']), $this->rows($bank, ['1523', '1522', '1536', '1527'])));
+        $this->assertSame(['bf' => 105.0, 'deposit' => 1120.0, 'withdrawal' => 450.0, 'balance' => 775.0], $bank['totals']);
+        $received = array_column($bank['rows'], 'received', 'code');
+        $this->assertSame([['from' => 'C/U - HARVEST & PROJECT A/C', 'amount' => 50.0]], $received['1522']);
+        $this->assertSame([], $received['1536']);
+    }
+
+    public function test_a_repayment_with_no_money_received_is_a_withdrawal_and_a_negative_balance(): void
+    {
+        $this->loan(5000, ['repayment_source' => Loan::SOURCE_FIXED, 'repayment_account_id' => $this->a['1536']->id]);
+        $this->open(['1523' => 100]);   // so the Harvest account starts at 0.00
+        $this->harvest('250.00', cash: null);   // counted by the loan, but the money is not in the ledger
+
+        $this->assertSame(1, LoanRepayment::count());
+        $bank = $this->bank();
+
+        $this->assertSame(['1536' => [0.0, 0.0, 250.0, -250.0]], $this->rows($bank, ['1536']));
+        $this->assertSame(['bf' => 100.0, 'deposit' => 0.0, 'withdrawal' => 250.0, 'balance' => -150.0], $bank['totals']);
+        $this->assertTrue($bank['loan_withdrawals']);
+    }
+
+    public function test_weeks_with_repayments_chain_to_the_pesewa(): void
+    {
+        $this->loan(1500.02);
+        $this->open(['1536' => 10.07], '2026-09-30');
+        $this->harvest('100.01', '2026-10-02');    // before week 1: part of its balance brought forward
+        $this->harvest('1000.03', '2026-10-07');
+        $this->harvest('600.05', '2026-10-14');    // only 399.98 of the loan is left
+
+        $first = $this->bank(self::WEEK_1);
+        $second = $this->bank(self::WEEK_2);
+        $third = $this->bank(['from' => '2026-10-19', 'to' => '2026-10-25']);
+
+        $this->assertSame(['1536' => [10.07, 1000.03, 1000.03, 10.07]], $this->rows($first, ['1536']));
+        $this->assertSame(['1536' => [10.07, 600.05, 399.98, 210.14]], $this->rows($second, ['1536']));
+        $this->assertSame(['1536' => [210.14, 0.0, 0.0, 210.14]], $this->rows($third, ['1536']));
+        foreach ([[$first, $second], [$second, $third]] as [$before, $after]) {
+            $this->assertSame(array_column($before['rows'], 'balance'), array_column($after['rows'], 'bf'));
+            $this->assertSame($before['totals']['balance'], $after['totals']['bf']);
+        }
+        $this->assertFalse($third['loan_withdrawals']);   // earlier repayments are not this week's
+    }
+
+    public function test_a_repayment_from_cash_on_hand_touches_no_account_on_the_page(): void
+    {
+        $this->loan(400);
+        $this->open(['1523' => 100]);   // so the Harvest account starts at 0.00
+        $this->harvest('1000.00', cash: '1100');
+
+        $bank = $this->bank();
+
+        $this->assertSame(['1536' => [0.0, 1000.0, 0.0, 1000.0]], $this->rows($bank, ['1536']));
+        $this->assertSame(0.0, $bank['totals']['withdrawal']);
+        $this->assertFalse($bank['loan_withdrawals']);
+    }
+
+    /** Fixed figures that held before the bank page's rule changed: the other pages did not move. */
+    public function test_the_other_pages_still_count_the_repayment_as_a_payment(): void
+    {
+        $this->loanWeek();
+
+        $report = app(WeeklyReport::class)->build(self::WEEK_1['from'], self::WEEK_1['to']);
+        $analysis = app(WeeklyAnalysis::class)->build($report);
+        $untouched = [$report, $analysis];
+        app(WeeklyBankBalances::class)->build($report, $analysis);
+
+        $this->assertSame($untouched, [$report, $analysis]);
+        $this->assertSame([1100.0, 430.0, 670.0], [$report['total_receipts'], $report['total_payments'], $report['balance']]);
+        $this->assertSame(['General Expenses' => 30.0, 'Loan from the credit union' => 400.0], array_column($report['payments'], 'amount', 'label'));
+        $harvest = array_column($analysis['sections'], null, 'key')['harvest'];
+        $this->assertSame([1000.0, 400.0, 600.0], [$harvest['gross'], $harvest['expenditure'], $harvest['net']]);
+        $this->assertSame([1100.0, 430.0, 670.0], [$analysis['gross'], $analysis['expenditure'], $analysis['net']]);
+        $this->assertSame([], $analysis['differences']);
+
+        $page = $this->screen();
+        $cover = $this->text($page, '//*[@id="weekly-cover"]');
+        foreach (['1,100.00', '430.00', '670.00'] as $figure) {
+            $this->assertStringContainsString($figure, $cover);
+        }
+        $this->assertStringContainsString('Loan from the credit union', $this->text($page, '//*[@id="weekly-returns"]'));
+        $this->assertStringContainsString('Loan repayment', $this->text($page, '//*[@id="weekly-notes"]'));
+        foreach (['weekly-cover', 'weekly-analysis', 'weekly-returns', 'weekly-notes'] as $other) {
+            $this->assertStringNotContainsString(self::FOOTNOTE, $this->text($page, "//*[@id=\"{$other}\"]"));
+        }
+    }
+
+    public function test_the_screen_and_pdf_show_the_repayment_and_its_footnote(): void
+    {
+        $this->loanWeek();
+
+        $screen = $this->text($this->screen(), '//*[@id="weekly-bank"]');
+        $pages = $this->pdfPages($this->download());
+
+        foreach ([$screen, $pages[1]] as $shown) {
+            $this->assertStringContainsString('C/U - HARVEST & PROJECT A/C 5.00 1,000.00 400.00 605.00', $shown);
+            $this->assertStringContainsString('TOTAL DEPOSITS & BALANCES 105.00 1,070.00 400.00 775.00', $shown);
+            $this->assertSame(1, substr_count($shown, self::FOOTNOTE));
+        }
+        $this->assertStringContainsString('AUTHENTICATE BY: AUDITOR', $pages[1]);   // still one page
+        $this->assertSame(1, substr_count(implode(' ', $pages), self::FOOTNOTE));
+    }
+
+    public function test_there_is_no_loan_footnote_without_a_repayment(): void
+    {
+        $this->sampleWeek();
+
+        $this->assertFalse($this->bank()['loan_withdrawals']);
+        $this->assertStringNotContainsString(self::FOOTNOTE, $this->text($this->screen(), '//*[@id="weekly-bank"]'));
+        $this->assertStringNotContainsString(self::FOOTNOTE, implode(' ', $this->pdfPages($this->download())));
+    }
+
+    public function test_opening_a_page_with_a_repayment_changes_no_data(): void
+    {
+        $this->loanWeek();
+        $this->harvest('20.00', '2026-10-14');
+        $tables = ['transactions', 'journal_entries', 'journal_lines', 'accounts', 'loans', 'loan_repayments', 'loan_events'];
+        $snapshot = fn () => array_map(fn ($t) => DB::table($t)->orderBy('id')->get()->toJson(), $tables);
+        $before = $snapshot();
+
+        $this->screen(self::WEEK_2);
+        $this->download(self::WEEK_2);
+
+        $this->assertSame($before, $snapshot());
     }
 
     public function test_it_changes_no_data(): void

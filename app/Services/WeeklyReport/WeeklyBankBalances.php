@@ -10,9 +10,11 @@ use Carbon\CarbonInterface;
  * The "Bank Deposits & Balances" page: for each of the church's accounts, what it should
  * hold if every week's net is banked.
  *
- *  - Deposit: the account's net on the analysis page, plus money transferred to it from
- *    another of these accounts. (Money moved in from cash is the banking of that net.)
- *  - Withdrawal: every transfer out of the account. Payments are already in the net.
+ *  - Deposit: the account's net on the analysis page before any loan repayment paid from
+ *    it, plus money transferred to it from another of these accounts. (Money moved in
+ *    from cash is the banking of that net.)
+ *  - Withdrawal: every transfer out of the account, and every loan repayment taken from
+ *    it. Other payments are already in the net.
  *  - Bal b/f: the opening balance (as at the end of its date), plus Deposit less Withdrawal,
  *    worked the same way, for the days after that date and before the week. Older ledger
  *    entries are never added.
@@ -36,6 +38,7 @@ class WeeklyBankBalances
      * @return array{
      *     rows: list<array{code: string, name: string, bf: ?float, deposit: float, withdrawal: float, balance: ?float, received: list<array{from: string, amount: float}>}>,
      *     totals: array{bf: ?float, deposit: float, withdrawal: float, balance: ?float},
+     *     loan_withdrawals: bool,
      *     assumed_zero: list<string>
      * }
      */
@@ -94,7 +97,12 @@ class WeeklyBankBalances
         // Listed only when the zero is actually used: not for a week showing no balances.
         $used = $report['from'] > (string) collect($opening)->filter()->max('date');
 
-        return ['rows' => $rows, 'totals' => $totals, 'assumed_zero' => $used ? $assumedZero : []];
+        return [
+            'rows'             => $rows,
+            'totals'           => $totals,
+            'loan_withdrawals' => collect($week)->contains(fn (array $moved) => $moved['repaid'] > 0),   // in this week
+            'assumed_zero'     => $used ? $assumedZero : [],
+        ];
     }
 
     /**
@@ -150,7 +158,7 @@ class WeeklyBankBalances
      * With $byWeek the tithe is split 80/20 week by week (Monday to Sunday), as each week's
      * own page did, so that what is brought forward equals the balances those pages showed.
      *
-     * @return array<string, array{deposit: int, withdrawal: int, received: array<string, int>}>
+     * @return array<string, array{deposit: int, withdrawal: int, repaid: int, received: array<string, int>}>
      */
     private function movements(array $report, array $analysis, bool $byWeek = false): array
     {
@@ -163,7 +171,20 @@ class WeeklyBankBalances
             foreach ($section['accounts'] as $account) {
                 $pageCode[$account] = $code;
             }
-            $moved[$code] = ['deposit' => $this->pesewas($nets[$section['key']]), 'withdrawal' => 0, 'received' => []];
+            $moved[$code] = ['deposit' => $this->pesewas($nets[$section['key']]), 'withdrawal' => 0, 'repaid' => 0, 'received' => []];
+        }
+
+        // The analysis takes a loan repayment off the net of the account that paid it. Here it
+        // is a withdrawal instead, so it goes back into the deposit.
+        foreach ($this->loanRepayments($report) as $paid) {
+            $code = $pageCode[$paid['account_code']] ?? null;
+            if ($code === null) {
+                continue;   // not paid from one of these accounts
+            }
+            $amount = $this->pesewas($paid['amount']);
+            $moved[$code]['deposit'] += $amount;
+            $moved[$code]['withdrawal'] += $amount;
+            $moved[$code]['repaid'] += $amount;
         }
 
         if ($byWeek) {
@@ -189,6 +210,15 @@ class WeeklyBankBalances
         }
 
         return $moved;
+    }
+
+    /** @return list<array{account_code: ?string, amount: float}> what each loan repayment took from which account */
+    private function loanRepayments(array $report): array
+    {
+        return collect($report['payments'])->flatMap(fn (array $line) => $line['rows'])
+            ->where('source_type', 'loan_repayment')
+            ->flatMap(fn (array $row) => $row['paid_from'])
+            ->values()->all();
     }
 
     /** The 20% of the tithe, taken from each week's tithe total in turn, in pesewas. */
