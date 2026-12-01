@@ -94,6 +94,32 @@
             </div>
 
             <div>
+                <label class="form-label" for="account_id">Post to Account</label>
+                <select name="account_id" id="account_id" class="form-control {{ $errors->has('account_id') ? 'is-invalid' : '' }}">
+                    <option value="">Select account</option>
+                    @foreach($accounts->whereNotNull('parent_id')->groupBy('parent_id') as $group)
+                        <optgroup label="{{ optional($group->first()->parent)->name }}">
+                            @foreach($group as $acct)
+                                <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                    @foreach($accounts->where('parent_id', null) as $acct)
+                        <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
+                    @endforeach
+                    @if($balanceSheetAccounts->isNotEmpty())
+                        <optgroup label="{{ $balanceSheetAccounts->first()->type }} accounts">
+                            @foreach($balanceSheetAccounts as $acct)
+                                <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
+                </select>
+                <small style="color:#94a3b8; font-size:12px;">Changing this moves the entry in the ledger. It does not change the type, the pledge or the loan.</small>
+                @error('account_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
+            </div>
+
+            <div>
                 <label class="form-label">Paid To / From (Cash or Bank)</label>
                 <select name="cash_account_id" class="form-control {{ $errors->has('cash_account_id') ? 'is-invalid' : '' }}">
                     <option value="">{{ $currentCash ? 'Select cash / bank account' : 'Not in the ledger yet: choose to post it' }}</option>
@@ -268,15 +294,19 @@ const subcategories = {
 function showSubcategory(type) {
     const field    = document.getElementById('subcategory-field');
     const select   = document.getElementById('subcategory-select');
-    const options  = subcategories[type] || [];
-    const existing = '{{ old('subcategory', $transaction->subcategory) }}';
+    const options  = (subcategories[type] || []).slice();
+    const existing = @json((string) old('subcategory', $transaction->subcategory));
+    // A saved value that is not in the list is kept for its own type, so saving does not clear it.
+    const keep = existing && type === @json($transaction->type) && ! options.includes(existing);
 
+    if (keep) {
+        options.push(existing);
+    }
     if (options.length > 0) {
         field.style.display = 'block';
         select.innerHTML    = '<option value="">Select subcategory</option>';
         options.forEach(opt => {
-            const selected = opt === existing ? 'selected' : '';
-            select.innerHTML += `<option value="${opt}" ${selected}>${opt}</option>`;
+            select.add(new Option(opt, opt, false, opt === existing));
         });
     } else {
         field.style.display = 'none';

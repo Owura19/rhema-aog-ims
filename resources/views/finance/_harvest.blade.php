@@ -92,7 +92,8 @@
                 text('td', money(p.pledged), 'white-space:nowrap;'),
                 text('td', money(p.paid), 'white-space:nowrap;'),
                 text('td', money(p.balance), 'white-space:nowrap;')],
-                (data.rule === 'single' && p.match === 'own') || String(p.id) === String(selected));
+                // (never over a pledge already chosen, e.g. the one a saved payment is on)
+                (data.rule === 'single' && p.match === 'own' && !selected) || String(p.id) === String(selected));
         });
         if (ownReal.length === 0) {
             const cell = text('td', giver ? 'Record as a harvest giver (adds to ' + giver.reference + ')' : 'Record as a harvest giver (no pledge)');

@@ -361,17 +361,31 @@ class FinanceController extends Controller
         $cashAccounts = self::cashAccounts();
         $currentCash  = app(TransactionLedger::class)->cashAccountId($transaction);
 
-        return view('finance.edit', compact('transaction', 'members', 'services', 'harvests', 'linked', 'cashAccounts', 'currentCash'));
+        // "Post to Account": the same choices as when recording, plus, for money posted to an
+        // asset or liability account, the other accounts of that kind
+        $accounts = \App\Models\Account::whereIn('type', ['Income', 'Expense'])->orderBy('sort_order')->get();
+        $balanceSheetAccounts = in_array($transaction->account?->type, ['Asset', 'Liability'], true)
+            ? \App\Models\Account::where('is_group', false)->where('type', $transaction->account->type)->orderBy('sort_order')->get()
+            : collect();
+
+        return view('finance.edit', compact('transaction', 'members', 'services', 'harvests', 'linked', 'cashAccounts', 'currentCash',
+            'accounts', 'balanceSheetAccounts'));
     }
 
     public function update(Request $request, Transaction $finance, HarvestLinker $linker, TransactionLedger $ledger)
     {
-        $current = $linker->linkedPayment($finance)?->pledge?->harvest_id;
+        $linked  = $linker->linkedPayment($finance);
+        $current = $linked?->pledge?->harvest_id;
+
+        // Is anything other than the account being changed? (Correcting only the account, or
+        // saving the form untouched, must leave the pledge, loan and member's texts alone.)
+        $otherChanges = $this->changesBesidesAccount($request, $finance, $linked, $ledger);
 
         $validated = $request->validate([
+            'account_id'           => 'sometimes|nullable|exists:accounts,id',
             'cash_account_id'      => 'nullable|exists:accounts,id',
             // an Active harvest, or the one it is already recorded against
-            'harvest_id'           => ['nullable', 'required_if:type,Harvest', Rule::exists('harvests', 'id')->where(
+            'harvest_id'           => ['nullable', $otherChanges ? 'required_if:type,Harvest' : 'sometimes', Rule::exists('harvests', 'id')->where(
                 fn ($q) => $q->where('status', 'Active')->when($current, fn ($q) => $q->orWhere('id', $current))
             )],
             'pledge_id'            => ['nullable', 'regex:/^([0-9]+|giver)$/'],
@@ -415,6 +429,29 @@ class FinanceController extends Controller
             }
         }
 
+        $accountChanged = array_key_exists('account_id', $validated)
+            && (int) $validated['account_id'] !== (int) $finance->account_id;
+        if ($accountChanged) {
+            $this->checkPostingAccount($finance, $validated, $ledger);
+        }
+
+        if (! $otherChanges) {
+            // Only the account (or nothing): move the ledger entry and leave the rest alone. An
+            // untouched form writes nothing unless the ledger is out of step with the transaction.
+            if ($accountChanged || ! $ledger->inStep($finance)) {
+                $cash = $ledger->cashAccountId($finance);
+                DB::transaction(function () use ($finance, $validated, $accountChanged, $ledger, $cash) {
+                    if ($accountChanged) {
+                        $finance->update(['account_id' => $validated['account_id']]);
+                    }
+                    $ledger->repost($finance, $cash);
+                });
+            }
+
+            return redirect()->route('finance.show', $finance)
+                ->with('success', "Transaction {$finance->reference} updated successfully!");
+        }
+
         [$harvest, $pledgeId] = $this->harvestTarget($request, $validated, $linker, $finance);
 
         // The cash / bank side, read before the edit: the one chosen on the form, else the one
@@ -454,6 +491,70 @@ class FinanceController extends Controller
 
         return redirect()->route('finance.show', $finance)
             ->with('success', "Transaction {$finance->reference} updated successfully!");
+    }
+
+    /** Does the submitted edit form change anything besides the account posted to? */
+    private function changesBesidesAccount(Request $request, Transaction $finance, ?\App\Models\PledgePayment $linked, TransactionLedger $ledger): bool
+    {
+        // As the form sends it: line endings and stray spaces are not changes.
+        $text = fn ($value) => trim(str_replace("\r\n", "\n", is_scalar($value) ? (string) $value : ''));
+        $sent = fn (string $field) => $request->exists($field) ? $text($request->input($field)) : null;
+
+        foreach (['type', 'subcategory', 'category', 'member_id', 'payer_name', 'church_service_id', 'payment_method',
+            'mobile_money_number', 'cheque_number', 'bank_name', 'status', 'description'] as $field) {
+            if ($sent($field) !== null && $sent($field) !== $text($finance->{$field})) {
+                return true;
+            }
+        }
+
+        $amount = $sent('amount');
+        if ($amount !== null && (! is_numeric($amount) || round((float) $amount * 100) !== round((float) $finance->amount * 100))) {
+            return true;
+        }
+        $date = $sent('transaction_date');
+        if ($date !== null && $date !== $finance->transaction_date->toDateString()) {
+            return true;
+        }
+
+        // Blank means "as it is" for the cash account, the harvest and the pledge.
+        $cash = (string) $sent('cash_account_id');
+        if ($cash !== '' && (int) $cash !== (int) $ledger->cashAccountId($finance)) {
+            return true;
+        }
+        $harvest = (string) $sent('harvest_id');
+        if ($finance->type === 'Harvest' && $harvest !== '' && (int) $harvest !== (int) $linked?->pledge?->harvest_id) {
+            return true;
+        }
+        $pledge = (string) $sent('pledge_id');
+
+        return $finance->type === 'Harvest' && $pledge !== ''
+            && ($pledge === 'giver' ? ! $linked?->pledge?->isGiver() : (int) $pledge !== (int) $linked?->pledge_id);
+    }
+
+    /**
+     * A new "Post to Account" must suit the transaction: an income account for income, an
+     * expense account for an expense. Money already on an asset or liability account may also
+     * move to another account of that kind.
+     */
+    private function checkPostingAccount(Transaction $finance, array $validated, TransactionLedger $ledger): void
+    {
+        $account = \App\Models\Account::find($validated['account_id']);
+        $category = $validated['category'];
+        $kind = $finance->account?->type;
+
+        $problem = match (true) {
+            ! $account => 'Choose the account to post to.',
+            $account->type !== $category && ! (in_array($kind, ['Asset', 'Liability'], true) && $account->type === $kind)
+                => ($category === 'Income' ? 'An income' : 'An expense') . " transaction must post to an {$category} account. "
+                    . "{$account->code} — {$account->name} is not one.",
+            (int) $account->id === (int) (($validated['cash_account_id'] ?? null) ?: $ledger->cashAccountId($finance))
+                => 'The account posted to cannot also be the cash or bank account.',
+            default => null,
+        };
+
+        if ($problem) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['account_id' => $problem . ' Nothing was saved.']);
+        }
     }
 
     public function destroy(Transaction $finance)
