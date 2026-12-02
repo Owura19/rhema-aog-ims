@@ -352,6 +352,25 @@ class PostToAccountByTypeTest extends TestCase
         $this->update($other, ['type' => 'First Fruit'])->assertSessionHasErrors('type');
     }
 
+    public function test_the_list_page_filters_by_the_new_types_and_still_by_first_fruit(): void
+    {
+        $made = ['First Fruit' => $this->existing('First Fruit', '4300')->id];
+        foreach (self::NEW_TYPES as $type => $code) {
+            $made[$type] = $this->existing($type, $code)->id;
+        }
+
+        $options = $this->dom(route('finance.index'))->query("//select[@name='type']/option");
+        $this->assertSame(
+            ['', 'Tithe', 'Offering', 'First Fruit', 'Seed', 'Pledge', 'Donation', 'Expense', 'Other', ...array_keys(self::NEW_TYPES)],
+            array_map(fn ($o) => $o->getAttribute('value'), iterator_to_array($options)),
+        );
+
+        foreach ($made as $type => $id) {
+            $page = $this->actingAs($this->admin)->get(route('finance.index', ['type' => $type]))->assertOk();
+            $this->assertSame([$id], $page->viewData('transactions')->pluck('id')->all(), $type);
+        }
+    }
+
     private function youth(): void
     {
         (require database_path('migrations/2026_12_02_100000_add_youth_ministry_account.php'))->up();

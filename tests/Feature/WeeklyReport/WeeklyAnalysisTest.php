@@ -45,7 +45,7 @@ class WeeklyAnalysisTest extends TestCase
             $this->account($code, $code === '1100' ? 'Cash on Hand' : "Account {$code}", 'Asset', '1000');
         }
         $income = ['4101', '4102', '4103', '4104', '4105', '4200', '4300', '4500', '4401', '4402', '4403', '4404', '4405', '4406', '4407', '4408',
-            '4409', '4410', '4411', '4412', '4413', '4700', '4702', '4703', '4704', '4706', '4707', '4708', '4709', '4710', '4711'];
+            '4409', '4410', '4411', '4412', '4413', '4414', '4700', '4702', '4703', '4704', '4706', '4707', '4708', '4709', '4710', '4711'];
         foreach ($income as $code) {
             $this->account($code, "Income {$code}", 'Income');
         }
@@ -222,7 +222,7 @@ class WeeklyAnalysisTest extends TestCase
         $this->assertSame('CREDIT UNION STATUTORY PAYMENT A/C ' . self::EMPTY, $this->printed($page, 'statutory'));
         $this->assertSame(
             'CREDIT UNION MERGED A/C (AUXILIARY GROUPS) WELFARE 100.00 CHILDREN CHURCH OFFERING 281.00 CHILD DEDICATION 0.00 HOUSE OF PRAISE A/G 0.00 '
-            . "MARANATHA A/G 0.00 WOMEN MINISTRY 160.00 MEN MINISTRY 12,467.00 CHRIST AMBASSADORS (CA's) 80.00 UNKNOWN MOBILE MONEY LOCATION 101.00 "
+            . "MARANATHA A/G 0.00 YOUTH MINISTRY 0.00 WOMEN MINISTRY 160.00 MEN MINISTRY 12,467.00 CHRIST AMBASSADORS (CA's) 80.00 UNKNOWN MOBILE MONEY LOCATION 101.00 "
             . 'MISSIONS DAY CELEBRATION 0.00 INTEREST RECEIVED 0.00 JOY FELLOWSHIP 0.00 GROSS INCOME 13,189.00 LESS EXPENDITURE 9,280.00 NET INCOME 3,909.00',
             $this->printed($page, 'auxiliary'),
         );
@@ -320,6 +320,36 @@ class WeeklyAnalysisTest extends TestCase
             }
         }
         $this->assertNull($this->analysis()['other']);
+    }
+
+    public function test_youth_ministry_is_treated_like_the_other_department_accounts(): void
+    {
+        $this->tx('4414', '75.50');
+
+        $report = app(WeeklyReport::class)->build(self::JUNE_21['from'], self::JUNE_21['to']);
+        $analysis = app(WeeklyAnalysis::class)->build($report);
+
+        // its own line on the Weekly Returns, not the account's bare name
+        $this->assertSame([['youth_ministry', 'Youth Ministry', 75.5]], array_map(fn ($l) => [$l['key'], $l['label'], $l['amount']], $report['receipts']));
+        // in Auxiliary Groups on the Analysis page, not under "Other accounts"
+        $auxiliary = $this->sections($analysis)['auxiliary'];
+        $this->assertSame(75.5, array_column($auxiliary['lines'], 'amount', 'label')['YOUTH MINISTRY']);
+        $this->assertSame([75.5, 0.0, 75.5], $this->figures($auxiliary));
+        $this->assertNull($analysis['other']);
+        $this->assertSame([], $analysis['differences']);
+        $this->assertStringContainsString('MARANATHA A/G 0.00 YOUTH MINISTRY 75.50 WOMEN MINISTRY', $this->printed($this->screen(), 'auxiliary'));
+    }
+
+    public function test_every_department_account_has_a_line_on_both_pages(): void
+    {
+        $lines = fn (array $of) => collect($of)->flatMap(fn ($l) => $l['codes'] ?? [])->all();
+        $returns = $lines(config('weekly_report.receipts'));
+        $analysis = $lines(collect(config('weekly_report.analysis.sections'))->flatMap(fn ($s) => $s['lines'])->all());
+
+        foreach (config('finance_types.accounts.Departments') as $code) {
+            $this->assertContains($code, $returns, $code);
+            $this->assertContains($code, $analysis, $code);
+        }
     }
 
     public function test_revival_goes_to_ac_52_day_by_day(): void

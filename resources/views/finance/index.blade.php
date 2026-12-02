@@ -74,7 +74,7 @@
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Search reference, name..." class="form-control" style="width:220px;">
             <select name="type" class="form-control" style="width:150px;">
                 <option value="">All Types</option>
-                @foreach(['Tithe','Offering','First Fruit','Seed','Pledge','Donation','Expense','Other'] as $type)
+                @foreach(['Tithe','Offering','First Fruit','Seed','Pledge','Donation','Expense','Other','Revival/Retreat/Seminar','Departments','Unknown MOMO','Fund Raising','All Night'] as $type)
                     <option value="{{ $type }}" {{ request('type') == $type ? 'selected' : '' }}>{{ $type }}</option>
                 @endforeach
             </select>
