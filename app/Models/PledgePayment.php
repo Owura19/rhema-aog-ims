@@ -24,6 +24,7 @@ class PledgePayment extends Model
     protected $casts = [
         'payment_date' => 'date',
         'amount'       => 'decimal:2',
+        'pledge_increase' => 'decimal:2',   // not fillable: only HarvestLinker sets it
     ];
     // ── RELATIONSHIPS ───────────────────────────────────────────
     public function pledge()
@@ -113,6 +114,10 @@ class PledgePayment extends Model
                 $delta = (float) $payment->amount - (float) $payment->getOriginal('amount');
                 $pledge->amount_pledged = (float) $pledge->amount_pledged + $delta;
                 $pledge->save();
+            } elseif ($pledge && $payment->wasChanged('amount')) {
+                // A lower amount takes back what is no longer needed of an accepted increase
+                app(\App\Services\HarvestLinker::class)->settleIncreases($pledge, $payment);
+                $pledge->refresh();
             }
             optional($pledge)->refreshStatus();
         });
@@ -133,6 +138,10 @@ class PledgePayment extends Model
                     return;
                 }
                 $pledge->save();
+            } elseif ($pledge) {
+                // Deleted, voided or unlinked: its accepted increase comes back off
+                app(\App\Services\HarvestLinker::class)->settleIncreases($pledge, $payment);
+                $pledge->refresh();
             }
             optional($pledge)->refreshStatus();
         });

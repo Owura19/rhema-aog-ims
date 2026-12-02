@@ -39,6 +39,8 @@
                     <label class="form-label">Notes <span style="color:#94a3b8; font-weight:400;">(optional)</span></label>
                     <textarea name="notes" class="form-control" rows="2">{{ old('notes', $payment->notes) }}</textarea>
                 </div>
+                @include('finance._pledge_increase', ['increaseFor' => $pledge->isGiver() || $pledge->status === 'Cancelled' ? null
+                    : ['pledged' => (float) $pledge->amount_pledged, 'paid' => $pledge->total_paid, 'current' => (float) $payment->amount]])
                 <div style="display:flex; gap:10px;">
                     <button type="submit" class="btn-primary"><i class="fas fa-save"></i> Update Payment</button>
                     <a href="{{ route('pledges.show', $pledge) }}" class="btn-outline" style="border-color:#e2e8f0; color:#64748b;">Cancel</a>

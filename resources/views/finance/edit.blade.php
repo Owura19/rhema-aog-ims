@@ -147,8 +147,10 @@
     </div>
 </div>
 
+@include('finance._pledge_increase', ['increaseFor' => $increaseFor])
 @include('finance._harvest', [
     'harvests'        => $harvests,
+    'transactionId'   => $transaction->id,
     'initialType'     => $transaction->type,
     'selectedHarvest' => $linked?->pledge?->harvest_id,
     'selectedPledge'  => $linked?->pledge_id,

@@ -115,7 +115,11 @@
                         @forelse($pledge->payments as $payment)
                         <tr>
                             <td>{{ $payment->payment_date->format('M d, Y') }}</td>
-                            <td style="font-weight:600; color:#16a34a;">GHS {{ number_format($payment->amount, 2) }}</td>
+                            <td style="font-weight:600; color:#16a34a;">GHS {{ number_format($payment->amount, 2) }}
+                                @if($payment->pledge_increase > 0)
+                                <div style="font-weight:400; font-size:12px; color:#b45309;">Raised pledge by GHS {{ number_format($payment->pledge_increase, 2) }}</div>
+                                @endif
+                            </td>
                             <td><span class="badge badge-gray">{{ $payment->payment_method }}</span></td>
                             <td style="font-size:13px; color:#64748b;">{{ $payment->notes ?? '—' }}</td>
                             <td>
@@ -160,7 +164,7 @@
                     @csrf
                     <div style="margin-bottom:14px;">
                         <label class="form-label">Amount (GHS)</label>
-                        <input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required>
+                        <input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" value="{{ old('amount') }}" required>
                         <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Balance: GHS {{ number_format($pledge->balance, 2) }}</div>
                     </div>
                     <div style="margin-bottom:14px;">
@@ -181,6 +185,8 @@
                         <label class="form-label">Notes <span style="color:#94a3b8; font-weight:400;">(optional)</span></label>
                         <textarea name="notes" class="form-control" rows="2"></textarea>
                     </div>
+                    @include('finance._pledge_increase', ['increaseFor' => $pledge->isGiver() ? null
+                        : ['pledged' => (float) $pledge->amount_pledged, 'paid' => $pledge->total_paid, 'current' => 0]])
                     <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fas fa-check"></i> Record Payment</button>
                 </form>
                 <div style="font-size:12px; color:#94a3b8; margin-top:12px; text-align:center;">

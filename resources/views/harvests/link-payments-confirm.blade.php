@@ -55,7 +55,7 @@
                         @if($row['pledge'])
                             <span style="font-family:monospace;">{{ $row['pledge']->reference }}</span>
                             @if($row['nameMatch'])<span class="badge badge-warning">name match</span>@endif
-                            @if($row['overpay'])<span class="badge badge-danger">over pledge</span>@endif
+                            @if($row['overpay'])<span class="badge badge-danger">over pledge</span> <span style="font-size:12px; color:#b45309;">raises it from @cedis($row['raise']['from']) to @cedis($row['raise']['to'])</span>@endif
                         @else
                             {{ $row['option']['label'] }}
                         @endif
@@ -77,6 +77,12 @@
         <input type="hidden" name="rows[{{ $id }}][harvest_id]" value="{{ $r['harvest_id'] ?? '' }}">
         <input type="hidden" name="rows[{{ $id }}][pledge]" value="{{ $r['pledge'] ?? '' }}">
     @endforeach
+    @if(collect($plan)->contains('overpay', true))
+        <label style="display:flex; gap:8px; align-items:center; margin-bottom:12px; padding:12px 16px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:14px;">
+            <input type="checkbox" name="accept_increase" value="1" required>
+            <span><strong>Accept pledge increase</strong>: the pledges marked "over pledge" above are raised to what has been paid.</span>
+        </label>
+    @endif
     <div class="toolbar" style="justify-content:flex-start;">
         <button type="submit" class="btn-primary toolbar-main"><i class="fas fa-link"></i> Confirm and link {{ count($plan) }}</button>
         <a href="{{ route('harvests.link-payments') }}" class="btn-outline">Cancel</a>

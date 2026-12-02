@@ -152,6 +152,7 @@
     </div>
 </div>
 
+@include('finance._pledge_increase')
 @include('finance._harvest', ['harvests' => $harvests, 'initialType' => ''])
 
 <!-- Payment Details -->

@@ -164,8 +164,11 @@ class FinanceController extends Controller
             'harvest_id' => 'required|exists:harvests,id',
             'member_id'  => 'nullable|integer',
             'payer_name' => 'nullable|string|max:255',
+            'transaction_id' => 'nullable|integer',   // editing: its own payment doesn't count against the balance
         ]);
 
+        $editing = Transaction::find($request->integer('transaction_id'));
+        $linked  = $editing ? $linker->linkedPayment($editing) : null;
         $harvest = Harvest::findOrFail($request->integer('harvest_id'));
         ['own' => $own, 'name' => $byName] = $linker->candidates($harvest, $request->integer('member_id') ?: null, $request->input('payer_name'));
         $real = $own->reject->isGiver();
@@ -174,6 +177,7 @@ class FinanceController extends Controller
         // matches, which a person must confirm). giver: nothing to pick.
         $rule = $real->count() === 1 ? 'single' : ($real->count() > 1 || $byName->isNotEmpty() ? 'choose' : 'giver');
         $row  = fn ($p, string $match) => [
+            'current'   => (int) $linked?->pledge_id === (int) $p->id ? (float) $linked->amount : 0.0,
             'id'        => $p->id,
             'reference' => $p->reference,
             'pledged'   => (float) $p->amount_pledged,
@@ -220,6 +224,11 @@ class FinanceController extends Controller
             $resolved = $linker->resolve($harvest, $memberId, $payerName, $pledgeId);
             if ($resolved['error']) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['pledge_id' => $resolved['error']]);
+            }
+            // More than the pledge's balance: refused before anything is saved, unless accepted
+            if ($resolved['pledge'] && ! $resolved['giver']) {
+                $linker->checkIncrease($resolved['pledge'], (float) $validated['amount'], $existing ? $linker->linkedPayment($existing) : null,
+                    $request->boolean('accept_increase'));
             }
         }
 
@@ -271,6 +280,8 @@ class FinanceController extends Controller
             // Money IN behaves like income (cash up), money OUT like expense (cash down)
             $validated['category'] = ($direction === 'in') ? 'Income' : 'Expense';
         }
+
+        $acceptIncrease = $request->boolean('accept_increase');
 
         // The transaction, its ledger entry and (for harvest money) its pledge payment
         // are saved together or not at all.
@@ -324,7 +335,7 @@ class FinanceController extends Controller
 
             // Harvest money: record it on the payer's harvest pledge (no extra transaction)
             if ($harvest && $finance->status === 'Confirmed') {
-                $linker->link($finance, $harvest, $pledgeId);
+                $linker->link($finance, $harvest, $pledgeId, null, $acceptIncrease);
             }
 
             // Loan repayment (e.g. Project Offering / Harvest): now that its own entry exists,
@@ -377,8 +388,13 @@ class FinanceController extends Controller
         $options = PostingAccounts::options($accounts);
         $balanceOptions = PostingAccounts::options($balanceSheetAccounts);
 
+        // A "Pledge" transaction has no harvest picker: the overpayment notice gets its figures here
+        $increaseFor = $transaction->type === 'Pledge' && $linked?->pledge && ! $linked->pledge->isGiver() && $linked->pledge->status !== 'Cancelled'
+            ? ['pledged' => (float) $linked->pledge->amount_pledged, 'paid' => $linked->pledge->total_paid, 'current' => (float) $linked->amount]
+            : null;
+
         return view('finance.edit', compact('transaction', 'members', 'services', 'harvests', 'linked', 'cashAccounts', 'currentCash',
-            'options', 'balanceOptions'));
+            'options', 'balanceOptions', 'increaseFor'));
     }
 
     public function update(Request $request, Transaction $finance, HarvestLinker $linker, TransactionLedger $ledger)
@@ -468,10 +484,15 @@ class FinanceController extends Controller
         $cash = ($validated['cash_account_id'] ?? null) ?: $ledger->cashAccountId($finance);
         unset($validated['harvest_id'], $validated['pledge_id'], $validated['cash_account_id']);
 
+        // A "Pledge" transaction's amount follows onto its pledge: the same rule applies
+        $acceptIncrease = $request->boolean('accept_increase');
+        $raise = $pledgePayment?->pledge
+            && $linker->checkIncrease($pledgePayment->pledge, (float) $validated['amount'], $pledgePayment, $acceptIncrease);
+
         $texts = app(PaymentTexts::class);
         $before = $texts->snapshot($finance);
 
-        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment) {
+        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment, $acceptIncrease, $raise) {
             $wasHarvest = $finance->type === 'Harvest';
 
             $finance->update($validated);
@@ -485,7 +506,7 @@ class FinanceController extends Controller
             // longer Confirmed harvest money loses it. Only for harvest money (now or before
             // this edit): a "Pledge" transaction keeps the pledge payment it belongs to.
             if (($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
-                $linker->sync($finance, $harvest, $pledgeId);
+                $linker->sync($finance, $harvest, $pledgeId, $acceptIncrease);
             }
 
             // The pledge's paid and balance figures follow the transaction.
@@ -494,6 +515,9 @@ class FinanceController extends Controller
                 'payment_date'   => $finance->transaction_date,
                 'payment_method' => $finance->payment_method,
             ]);
+            if ($raise) {
+                $linker->raise($pledgePayment);
+            }
         });
 
         $texts->changed($before, $finance);

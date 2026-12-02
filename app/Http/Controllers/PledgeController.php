@@ -6,7 +6,9 @@ use App\Models\Pledge;
 use App\Models\PledgePayment;
 use App\Models\PledgePurpose;
 use App\Models\Member;
+use App\Services\HarvestLinker;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PledgeController extends Controller
@@ -266,7 +268,13 @@ class PledgeController extends Controller
         if (!empty($validated['member_id'])) {
             $validated['pledger_name'] = null;
         }
-        $pledge->update($validated);
+        DB::transaction(function () use ($pledge, $validated) {
+            $pledge->update($validated);
+            // A pledged amount typed by hand replaces any raise from overpayments
+            if ($pledge->wasChanged('amount_pledged')) {
+                $pledge->payments()->whereNotNull('pledge_increase')->update(['pledge_increase' => null]);
+            }
+        });
         return redirect()->route('pledges.show', $pledge)->with('success', 'Pledge updated.');
     }
 
@@ -286,8 +294,19 @@ class PledgeController extends Controller
 
         $validated['recorded_by'] = auth()->id();
 
-        // Creating the payment auto-posts a finance transaction (see model)
-        $payment = $pledge->payments()->create($validated);
+        // Creating the payment auto-posts a finance transaction (see model). More than the
+        // balance needs the recorder's acceptance, and then raises the pledge.
+        $payment = DB::transaction(function () use ($request, $pledge, $validated) {
+            $linker = app(HarvestLinker::class);
+            $locked = Pledge::whereKey($pledge->id)->lockForUpdate()->first();
+            $raise = $linker->checkIncrease($locked, (float) $validated['amount'], null, $request->boolean('accept_increase'));
+            $payment = $pledge->payments()->create($validated);
+            if ($raise) {
+                $linker->raise($payment);
+            }
+
+            return $payment;
+        });
 
         // Saved: now the receipt text. It catches its own errors.
         app(\App\Services\Sms\PaymentTexts::class)->received($payment->transaction()->first());
@@ -316,8 +335,14 @@ class PledgeController extends Controller
         $texts = app(\App\Services\Sms\PaymentTexts::class);
         $before = $texts->snapshot($payment->transaction()->first());
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($payment, $validated) {
+        DB::transaction(function () use ($request, $pledge, $payment, $validated) {
+            $linker = app(HarvestLinker::class);
+            $locked = Pledge::whereKey($pledge->id)->lockForUpdate()->first();
+            $raise = $linker->checkIncrease($locked, (float) $validated['amount'], $payment, $request->boolean('accept_increase'));
             $payment->update($validated);
+            if ($raise) {
+                $linker->raise($payment);
+            }
             // Keep a linked finance transaction, and its ledger entry, in sync
             if ($tx = $payment->transaction) {
                 $ledger = app(\App\Services\TransactionLedger::class);

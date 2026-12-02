@@ -47,16 +47,27 @@
     const url     = @json(route('finance.harvest-pledges'));
     let selected  = box.dataset.selected || '';
     let timer;
+    let pledges = [];
+    const editing = @json($transactionId ?? null);
+
+    // The pledge the money would go to, for the overpayment notice (none for a giver)
+    function notify() {
+        const radio = box.querySelector('input[name="pledge_id"]:checked');
+        const pick  = radio && pledges.find(p => String(p.id) === radio.value && !p.giver);
+        window.pledgeIncrease && window.pledgeIncrease(card.style.display === 'none' ? null : pick || null);
+    }
 
     const money = n => 'GH₵ ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const text  = (tag, value, style) => { const el = document.createElement(tag); el.textContent = value; if (style) el.style.cssText = style; return el; };
 
     function render(data) {
         box.innerHTML = '';
+        pledges = data.pledges;
         const real  = data.pledges.filter(p => !p.giver);
         const giver = data.pledges.find(p => p.giver);
 
         if (data.rule === 'giver') {
+            notify();
             box.appendChild(text('div', giver
                 ? 'No pledge on this harvest. The money is added to their harvest giver record ' + giver.reference + '.'
                 : 'No pledge on this harvest. It will be recorded as a harvest giver (a pledge equal to what was given).'));
@@ -81,7 +92,7 @@
             radio.type = 'radio'; radio.name = 'pledge_id'; radio.value = value;
             radio.checked = checked;
             radio.setAttribute('aria-label', label);
-            radio.addEventListener('change', () => { selected = String(value); });
+            radio.addEventListener('change', () => { selected = String(value); notify(); });
             row.insertCell().appendChild(radio);
             cells.forEach(c => row.appendChild(c));
         };
@@ -104,6 +115,7 @@
         wrap.className = 'table-wrap';
         wrap.appendChild(table);
         box.appendChild(wrap);
+        notify();
     }
 
     function load() {
@@ -111,9 +123,11 @@
         card.style.display = isHarvest ? '' : 'none';
         if (!isHarvest || !harvest.value || (!member.value && !payer.value.trim())) {
             box.textContent = 'Choose the harvest and the member (or payer name) to see their pledge.';
+            notify();
             return;
         }
         const q = new URLSearchParams({ harvest_id: harvest.value, member_id: member.value, payer_name: payer.value.trim() });
+        if (editing) q.set('transaction_id', editing);
         box.textContent = 'Loading…';
         fetch(url + '?' + q, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
             .then(r => r.ok ? r.json() : Promise.reject())

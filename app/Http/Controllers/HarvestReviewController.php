@@ -77,11 +77,17 @@ class HarvestReviewController extends Controller
         $request->validate(['confirmed' => 'accepted']);
         [$plan] = $this->plan($request, $suggester);
 
+        $accept = $request->boolean('accept_increase');
+        if (! $accept && collect($plan)->contains('overpay', true)) {
+            return redirect()->route('harvests.link-payments')
+                ->with('error', 'Nothing was linked: a payment is more than its pledge balance. Link again and tick "Accept pledge increase".');
+        }
+
         try {
-            DB::transaction(function () use ($plan, $linker) {
+            DB::transaction(function () use ($plan, $linker, $accept) {
                 $before = FinanceSnapshot::take();
                 foreach ($plan as $row) {
-                    $linker->linkTo($row['tx'], $row['harvest'], $row['pledge'] ?? 'giver', auth()->id(), HarvestLinkEvent::SOURCE_REVIEW);
+                    $linker->linkTo($row['tx'], $row['harvest'], $row['pledge'] ?? 'giver', auth()->id(), HarvestLinkEvent::SOURCE_REVIEW, null, $accept);
                 }
                 if (FinanceSnapshot::take() !== $before) {
                     throw new HarvestLinkException('Finance totals would have changed, so nothing was linked. Please report this.');
@@ -199,9 +205,14 @@ class HarvestReviewController extends Controller
 
             $pledge  = $choice === 'giver' ? null : \App\Models\Pledge::find((int) $choice);
             $overpay = false;
+            $raise = null;
             if ($pledge) {
-                $running[$pledge->id] = ($running[$pledge->id] ?? 0) + (float) $tx->amount;
-                $overpay = $option['paid'] + $running[$pledge->id] > $option['pledged'] + 0.005;
+                $before = $running[$pledge->id] ?? 0;
+                $running[$pledge->id] = $before + (float) $tx->amount;
+                $total = $option['paid'] + $running[$pledge->id];
+                $overpay = $total > $option['pledged'] + 0.005;
+                // What this row raises the pledge from and to (after the rows above it)
+                $raise = $overpay ? ['from' => max($option['pledged'], $option['paid'] + $before), 'to' => $total] : null;
             }
 
             $plan[] = [
@@ -213,6 +224,7 @@ class HarvestReviewController extends Controller
                 'giverKey'  => $tx->member_id ? 'm' . $tx->member_id : 'n' . NameMatcher::key($tx->payer_name),
                 'nameMatch' => $option['match'] === 'name',
                 'overpay'   => $overpay,
+                'raise'     => $raise,
             ];
         }
 

@@ -666,7 +666,7 @@ class PaymentTextsTest extends TestCase
         $big = ['amount_pledged' => 250000];
 
         $this->pay($this->pledge(harvest: $harvest, member: $member, more: $big), '250000.00');
-        $this->pay($this->pledge($long, member: $member), '250000.00');
+        $this->pay($this->pledge($long, member: $member, more: $big), '250000.00');
         $this->record(['type' => 'Harvest', 'account_id' => $this->a['4300']->id, 'harvest_id' => $harvest->id, 'member_id' => $this->member('Esi', '0551234567')->id, 'amount' => '250000']);
 
         $short = 'Rhema Assembly Church Building...';
