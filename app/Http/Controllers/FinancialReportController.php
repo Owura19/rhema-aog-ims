@@ -52,7 +52,7 @@ class FinancialReportController extends Controller
     }
 
     /**
-     * Receipts & Payments — cash, mobile money, and cheque, by account.
+     * Receipts & Payments — Cash & Mobile Money only, by account.
      */
     public function cashSummary(Request $request)
     {
@@ -63,7 +63,7 @@ class FinancialReportController extends Controller
             ? Carbon::parse($request->to)->endOfDay()
             : now()->endOfDay();
 
-        $cashMethods = ['Cash', 'Mobile Money', 'Cheque'];
+        $cashMethods = ['Cash', 'Mobile Money'];
 
         $rows = Transaction::query()
             ->with('account')

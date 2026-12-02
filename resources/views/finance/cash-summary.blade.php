@@ -31,7 +31,7 @@
         <h2 style="font-size:22px; font-weight:800; color:#1a3c5e; margin:0;">Receipts &amp; Payments</h2>
         <div style="font-size:13px; color:#64748b; margin-top:4px;">
             {{ \Carbon\Carbon::parse($from)->format('M d, Y') }} &ndash; {{ \Carbon\Carbon::parse($to)->format('M d, Y') }}
-            &middot; Cash, Mobile Money &amp; Cheque only
+            &middot; Cash &amp; Mobile Money only
         </div>
     </div>
 

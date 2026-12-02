@@ -57,7 +57,7 @@
                 <i class="fas fa-money-bill-wave" style="color:#16a34a;"></i>
             </div>
             <div style="font-weight:700; color:#1e293b; font-size:16px; margin-bottom:6px;">Receipts &amp; Payments</div>
-            <div style="color:#64748b; font-size:13px; line-height:1.5;">Total receipts and payments for a period (Cash, Mobile Money &amp; Cheque only), broken down by account.</div>
+            <div style="color:#64748b; font-size:13px; line-height:1.5;">Total receipts and payments for a period (Cash &amp; Mobile Money only), broken down by account.</div>
             <div style="color:#16a34a; font-size:13px; font-weight:600; margin-top:14px;">Open report <i class="fas fa-arrow-right" style="font-size:11px;"></i></div>
         </div>
     </a>
