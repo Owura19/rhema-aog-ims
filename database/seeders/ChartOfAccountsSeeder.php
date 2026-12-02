@@ -31,6 +31,7 @@ class ChartOfAccountsSeeder extends Seeder
                 ['4406','A4-vi','Christ Ambassador (CA)'],
                 ['4407','A4-vii','Welfare Dept.'],
                 ['4408','A4-viii','Prayer Mtg (Wednesday)'],
+                ['4414','A4-ix','Youth Ministry'],
             ]],
             ['4500','A5','Project Offering', []],
             ['4600','A6','Seed Sowing', []],

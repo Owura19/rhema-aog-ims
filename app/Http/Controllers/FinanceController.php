@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Support\PostingAccounts;
 use App\Models\Member;
 use App\Models\ChurchService;
 use App\Models\Harvest;
@@ -146,7 +147,10 @@ class FinanceController extends Controller
 
         $harvests = Harvest::where('status', 'Active')->orderByDesc('year')->orderBy('name')->get();
 
-        return view('finance.create', compact('members', 'services', 'accounts', 'cashAccounts', 'balanceSheetAccounts', 'harvests'));
+        $options = PostingAccounts::options($accounts);
+        $balanceOptions = PostingAccounts::options($balanceSheetAccounts);
+
+        return view('finance.create', compact('members', 'services', 'cashAccounts', 'harvests', 'options', 'balanceOptions'));
     }
 
     /**
@@ -227,7 +231,7 @@ class FinanceController extends Controller
         $validated = $request->validate([
             'harvest_id'           => ['nullable', 'required_if:type,Harvest', Rule::exists('harvests', 'id')->where('status', 'Active')],
             'pledge_id'            => ['nullable', 'regex:/^([0-9]+|giver)$/'],
-            'type'                 => 'required|in:Tithe,Offering,Project Offering,Harvest,First Fruit,Seed,Pledge,Donation,Expense,Other',
+            'type'                 => ['required', Rule::in(PostingAccounts::types())],
             'subcategory'          => 'nullable|string|max:100',
             'account_id'           => 'nullable|exists:accounts,id',
             'cash_account_id'      => 'nullable|exists:accounts,id',
@@ -245,6 +249,8 @@ class FinanceController extends Controller
             'status'               => 'required|in:Pending,Confirmed,Cancelled',
             'description'          => 'nullable|string',
         ]);
+
+        $this->checkAccountForType($validated);
 
         $validated['recorded_by'] = auth()->id();
 
@@ -368,8 +374,11 @@ class FinanceController extends Controller
             ? \App\Models\Account::where('is_group', false)->where('type', $transaction->account->type)->orderBy('sort_order')->get()
             : collect();
 
+        $options = PostingAccounts::options($accounts);
+        $balanceOptions = PostingAccounts::options($balanceSheetAccounts);
+
         return view('finance.edit', compact('transaction', 'members', 'services', 'harvests', 'linked', 'cashAccounts', 'currentCash',
-            'accounts', 'balanceSheetAccounts'));
+            'options', 'balanceOptions'));
     }
 
     public function update(Request $request, Transaction $finance, HarvestLinker $linker, TransactionLedger $ledger)
@@ -389,7 +398,7 @@ class FinanceController extends Controller
                 fn ($q) => $q->where('status', 'Active')->when($current, fn ($q) => $q->orWhere('id', $current))
             )],
             'pledge_id'            => ['nullable', 'regex:/^([0-9]+|giver)$/'],
-            'type'                 => 'required|in:Tithe,Offering,Project Offering,Harvest,First Fruit,Seed,Pledge,Donation,Expense,Other',
+            'type'                 => ['required', Rule::in(PostingAccounts::types($finance->type))],
             'subcategory'          => 'nullable|string|max:100',
             'category'             => 'required|in:Income,Expense',
             'amount'               => 'required|numeric|min:0.01',
@@ -493,6 +502,38 @@ class FinanceController extends Controller
             ->with('success', "Transaction {$finance->reference} updated successfully!");
     }
 
+    /**
+     * A new transaction posts to one of its type's accounts; an Asset or Liability entry to
+     * an account of that kind.
+     */
+    private function checkAccountForType(array $validated): void
+    {
+        $account = empty($validated['account_id']) ? null : \App\Models\Account::find($validated['account_id']);
+        if (! $account) {
+            return;
+        }
+
+        $category = $validated['category'];
+        $problem = match (true) {
+            in_array($category, ['Asset', 'Liability'], true)
+                => $account->type === $category ? null : "{$account->code} — {$account->name} is not " . ($category === 'Asset' ? 'an asset' : 'a liability') . ' account.',
+            ! $this->belongsToType($account, $validated['type'])
+                => "{$account->code} — {$account->name} is not an account for {$validated['type']}.",
+            default => null,
+        };
+
+        if ($problem) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['account_id' => $problem . ' Nothing was saved.']);
+        }
+    }
+
+    private function belongsToType(\App\Models\Account $account, string $type): bool
+    {
+        $ids = PostingAccounts::idsFor($type);
+
+        return $ids === null || in_array((int) $account->id, $ids, true);
+    }
+
     /** Does the submitted edit form change anything besides the account posted to? */
     private function changesBesidesAccount(Request $request, Transaction $finance, ?\App\Models\PledgePayment $linked, TransactionLedger $ledger): bool
     {
@@ -549,6 +590,9 @@ class FinanceController extends Controller
                     . "{$account->code} — {$account->name} is not one.",
             (int) $account->id === (int) (($validated['cash_account_id'] ?? null) ?: $ledger->cashAccountId($finance))
                 => 'The account posted to cannot also be the cash or bank account.',
+            // asset and liability accounts are outside the types' lists
+            $account->type === $category && ! $this->belongsToType($account, $validated['type'])
+                => "{$account->code} — {$account->name} is not an account for {$validated['type']}.",
             default => null,
         };
 

@@ -89,8 +89,8 @@ class WeeklyReportAccountsTest extends TestCase
         }
 
         $this->assertSame(
-            ['4408', '4409', '4410', '4411', '4412', '4413'],
-            Account::where('code', '4400')->sole()->children->pluck('code')->slice(-6)->values()->all(),
+            ['4408', '4414', '4409', '4410', '4411', '4412', '4413'],   // 4414 Youth Ministry is in the seeded chart
+            Account::where('code', '4400')->sole()->children->pluck('code')->slice(-7)->values()->all(),
         );
     }
 
@@ -145,13 +145,12 @@ class WeeklyReportAccountsTest extends TestCase
         $page = $this->actingAs(User::factory()->create()->assignRole('Super Admin'))
             ->get(route('finance.create'))->assertOk();
 
-        $offered = $page->viewData('accounts')->pluck('code');
+        // The form lists them once a type is chosen (EditPostToAccountByTypeTest); here, that
+        // the dropdown has each one, under its heading.
+        $offered = array_column($page->viewData('options'), 'group', 'label');
         foreach (self::EXPECTED as $code => [$name, , $parentCode]) {
-            $this->assertContains((string) $code, $offered);
-
-            $group = e(Account::where('code', $parentCode)->value('name'));
-            $this->assertSame(1, preg_match('~<optgroup label="' . preg_quote($group, '~') . '">(.*?)</optgroup>~s', $page->getContent(), $m), $group);
-            $this->assertStringContainsString(e("{$code} — {$name}"), $m[1]);
+            $this->assertArrayHasKey("{$code} — {$name}", $offered);
+            $this->assertSame(Account::where('code', $parentCode)->value('name'), $offered["{$code} — {$name}"]);
         }
     }
 }

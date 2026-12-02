@@ -26,7 +26,8 @@ class GivingController extends Controller
      * Income types a member can filter by: transactions.type minus 'Expense'.
      * Keep in step with the transactions.type enum (also used by the finance forms).
      */
-    public const TYPES = ['Tithe', 'Offering', 'Project Offering', 'Harvest', 'First Fruit', 'Seed', 'Pledge', 'Donation', 'Other'];
+    public const TYPES = ['Tithe', 'Offering', 'Project Offering', 'Harvest', 'First Fruit', 'Seed', 'Pledge', 'Donation', 'Other',
+        'Revival/Retreat/Seminar', 'Departments', 'Unknown MOMO', 'Fund Raising', 'All Night'];
 
     public function __invoke(Request $request): JsonResponse
     {

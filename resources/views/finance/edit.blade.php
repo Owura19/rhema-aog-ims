@@ -71,8 +71,8 @@
 
             <div>
     <label class="form-label">Transaction Type <span style="color:red;">*</span></label>
-    <select name="type" class="form-control" onchange="setCategory(this.value); showSubcategory(this.value)">
-        @foreach(['Tithe','Offering','Project Offering','Harvest','First Fruit','Seed','Pledge','Donation','Expense','Other'] as $type)
+    <select name="type" class="form-control" onchange="setCategory(this.value); showSubcategory(this.value); fillPostingAccounts()">
+        @foreach(\App\Support\PostingAccounts::types($transaction->type) as $type)
             <option value="{{ $type }}" {{ old('type', $transaction->type) == $type ? 'selected' : '' }}>{{ $type }}</option>
         @endforeach
     </select>
@@ -95,26 +95,10 @@
 
             <div>
                 <label class="form-label" for="account_id">Post to Account</label>
-                <select name="account_id" id="account_id" class="form-control {{ $errors->has('account_id') ? 'is-invalid' : '' }}">
-                    <option value="">Select account</option>
-                    @foreach($accounts->whereNotNull('parent_id')->groupBy('parent_id') as $group)
-                        <optgroup label="{{ optional($group->first()->parent)->name }}">
-                            @foreach($group as $acct)
-                                <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                    @foreach($accounts->where('parent_id', null) as $acct)
-                        <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
-                    @endforeach
-                    @if($balanceSheetAccounts->isNotEmpty())
-                        <optgroup label="{{ $balanceSheetAccounts->first()->type }} accounts">
-                            @foreach($balanceSheetAccounts as $acct)
-                                <option value="{{ $acct->id }}" {{ (string) old('account_id', $transaction->account_id) === (string) $acct->id ? 'selected' : '' }}>{{ $acct->code }} — {{ $acct->name }}</option>
-                            @endforeach
-                        </optgroup>
-                    @endif
-                </select>
+                @include('finance._posting_account', [
+                    'options' => $options, 'balance' => $balanceOptions, 'type' => old('type', $transaction->type), 'category' => old('category', $transaction->category),
+                    'selected' => old('account_id', $transaction->account_id), 'current' => $transaction->account_id ? (int) $transaction->account_id : null,
+                ])
                 <small style="color:#94a3b8; font-size:12px;">Changing this moves the entry in the ledger. It does not change the type, the pledge or the loan.</small>
                 @error('account_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
             </div>

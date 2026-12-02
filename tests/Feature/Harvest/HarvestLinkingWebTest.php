@@ -104,7 +104,9 @@ class HarvestLinkingWebTest extends TestCase
 
     public function test_other_types_do_not_need_a_harvest(): void
     {
-        $this->record(['type' => 'Offering', 'harvest_id' => null])->assertSessionHasNoErrors();
+        $offering = Account::create(['code' => '4101', 'name' => 'Offering', 'type' => 'Income', 'is_group' => false, 'is_active' => true, 'sort_order' => 2]);
+
+        $this->record(['type' => 'Offering', 'account_id' => $offering->id, 'harvest_id' => null])->assertSessionHasNoErrors();
 
         $this->assertSame(1, Transaction::count());
         $this->assertSame(0, PledgePayment::count());

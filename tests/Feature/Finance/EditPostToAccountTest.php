@@ -16,6 +16,7 @@ use App\Models\SmsLog;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Loans\LoanService;
+use App\Services\TransactionLedger;
 use App\Services\WeeklyReport\WeeklyAnalysis;
 use App\Services\WeeklyReport\WeeklyBankBalances;
 use App\Services\WeeklyReport\WeeklyReport;
@@ -60,6 +61,9 @@ class EditPostToAccountTest extends TestCase
         $this->account('2100', 'Loans Payable', 'Liability', '2000');
         $this->account('3000', 'EQUITY', 'Equity', null, true);
         $this->account('4000', 'INCOME', 'Income', null, true);
+        foreach (['4101' => 'First Service', '4102' => 'Second Service', '4103' => 'Joint Service', '4700' => 'Other Income'] as $code => $name) {
+            $this->account((string) $code, $name, 'Income', '4000');
+        }
         $this->account('4200', 'Tithe', 'Income', '4000');
         $this->account('4300', 'Harvest', 'Income', '4000');
         $this->account('4500', 'Project Offering', 'Income', '4000');
@@ -86,6 +90,22 @@ class EditPostToAccountTest extends TestCase
         return Transaction::latest('id')->firstOrFail();
     }
 
+    /** An Offering, which may be posted to any of the service accounts. */
+    private function offering(array $more = []): Transaction
+    {
+        return $this->record($more + ['type' => 'Offering', 'account_id' => $this->a['4101']->id]);
+    }
+
+    /** Moves a record to another account behind the form's back, as older mistakes were made. */
+    private function mispost(Transaction $transaction, string $code): Transaction
+    {
+        $cash = app(TransactionLedger::class)->cashAccountId($transaction);
+        $transaction->update(['account_id' => $this->a[$code]->id]);
+        app(TransactionLedger::class)->repost($transaction, $cash);
+
+        return $transaction->fresh();
+    }
+
     /** Harvest money posted to the Tithe account by mistake, paid on a member's harvest pledge. */
     private function mispostedHarvest(): Transaction
     {
@@ -95,7 +115,8 @@ class EditPostToAccountTest extends TestCase
             'harvest_id' => $harvest->id, 'amount_pledged' => 500, 'date_pledged' => '2026-11-01', 'status' => 'Active',
         ]);
 
-        return $this->record(['type' => 'Harvest', 'amount' => '200.00', 'harvest_id' => $harvest->id, 'pledge_id' => $pledge->id]);
+        return $this->mispost($this->record(['type' => 'Harvest', 'account_id' => $this->a['4300']->id, 'amount' => '200.00',
+            'harvest_id' => $harvest->id, 'pledge_id' => $pledge->id]), '4200');
     }
 
     /** The edit form as the browser sends it back, with the given changes. */
@@ -219,7 +240,7 @@ class EditPostToAccountTest extends TestCase
 
     public function test_harvest_money_that_is_on_no_pledge_can_be_corrected_without_choosing_a_harvest(): void
     {
-        $t = $this->record(['type' => 'Other', 'amount' => '75.00']);
+        $t = $this->record(['type' => 'Other', 'account_id' => $this->a['4700']->id, 'amount' => '75.00']);
         $t->update(['type' => 'Harvest']);   // as older records are: harvest money linked to nothing
         $texts = SmsLog::count();
 
@@ -231,16 +252,16 @@ class EditPostToAccountTest extends TestCase
 
     public function test_the_money_stays_on_the_cash_account_it_came_in_as(): void
     {
-        $t = $this->record(['cash_account_id' => $this->a['1536']->id]);
+        $t = $this->offering(['cash_account_id' => $this->a['1536']->id]);
 
         // blank and absent both mean "keep it"
-        $this->move($t, '4300', ['cash_account_id' => '']);
-        $this->assertSame([['1536', 100.0, 0.0], ['4300', 0.0, 100.0]], $this->posted($t));
+        $this->move($t, '4102', ['cash_account_id' => '']);
+        $this->assertSame([['1536', 100.0, 0.0], ['4102', 0.0, 100.0]], $this->posted($t));
 
-        $form = $this->form($t, ['account_id' => (string) $this->a['4500']->id]);
+        $form = $this->form($t, ['account_id' => (string) $this->a['4103']->id]);
         unset($form['cash_account_id']);
         $this->actingAs($this->admin)->put(route('finance.update', $t), $form)->assertSessionHasNoErrors();
-        $this->assertSame([['1536', 100.0, 0.0], ['4500', 0.0, 100.0]], $this->posted($t));
+        $this->assertSame([['1536', 100.0, 0.0], ['4103', 0.0, 100.0]], $this->posted($t));
     }
 
     public function test_an_expense_can_be_moved_to_another_expense_account(): void
@@ -252,9 +273,15 @@ class EditPostToAccountTest extends TestCase
         $this->assertSame([['5307', 100.0, 0.0], ['1100', 0.0, 100.0]], $this->posted($t));
     }
 
+    /** Equipment bought, recorded the usual way: category Asset, money going out. */
+    private function assetPurchase(): Transaction
+    {
+        return $this->record(['type' => 'Expense', 'category' => 'Asset', 'direction' => 'out', 'account_id' => $this->a['1410']->id, 'member_id' => null]);
+    }
+
     public function test_money_on_an_asset_account_keeps_it_or_moves_to_another(): void
     {
-        $t = $this->record(['type' => 'Expense', 'category' => 'Expense', 'account_id' => $this->a['1410']->id, 'member_id' => null]);
+        $t = $this->assetPurchase();
 
         $this->submit($t, ['description' => 'Two laptops'])->assertSessionHasNoErrors();
         $this->assertSame((int) $this->a['1410']->id, (int) $t->fresh()->account_id);
@@ -373,14 +400,14 @@ class EditPostToAccountTest extends TestCase
 
         $selected = $page->query("//select[@name='account_id']//option[@selected]");
         $this->assertSame([1, (string) $this->a['4200']->id], [$selected->length, $selected->item(0)->getAttribute('value')]);
-        $this->assertSame(['4200', '4300', '4500'], $this->offered($page, 'INCOME'));
-        $this->assertSame(['5201', '5307'], $this->offered($page, 'EXPENSES'));
+        $this->assertSame(['4200'], $this->offered($page, 'INCOME'));   // a Tithe's account
+        $this->assertSame([], $this->offered($page, 'EXPENSES'));
         $this->assertSame([], $this->offered($page, 'Asset accounts'));
     }
 
     public function test_the_edit_page_keeps_an_asset_account_chosen(): void
     {
-        $page = $this->page($this->record(['type' => 'Expense', 'category' => 'Expense', 'account_id' => $this->a['1410']->id, 'member_id' => null]));
+        $page = $this->page($this->assetPurchase());
 
         $selected = $page->query("//select[@name='account_id']//option[@selected]");
         $this->assertSame([1, (string) $this->a['1410']->id], [$selected->length, $selected->item(0)->getAttribute('value')]);
@@ -389,7 +416,7 @@ class EditPostToAccountTest extends TestCase
 
     public function test_only_the_roles_that_can_edit_finance_can_change_the_account(): void
     {
-        $t = $this->record();
+        $t = $this->offering();
         $before = $this->everything();
         $allowed = [];
 
@@ -400,14 +427,14 @@ class EditPostToAccountTest extends TestCase
                 continue;
             }
             $this->actingAs($user)->get(route('finance.edit', $t))->assertForbidden();
-            $this->submit($t, ['account_id' => (string) $this->a['4300']->id], $user)->assertForbidden();
+            $this->submit($t, ['account_id' => (string) $this->a['4102']->id], $user)->assertForbidden();
         }
 
         $this->assertSame(['Finance Officer', 'Super Admin'], $allowed);
         $this->assertSame($before, $this->everything());
 
         $officer = User::factory()->create()->assignRole('Finance Officer');
-        $this->submit($t, ['account_id' => (string) $this->a['4300']->id], $officer)->assertSessionHasNoErrors();
-        $this->assertSame((int) $this->a['4300']->id, (int) $t->fresh()->account_id);
+        $this->submit($t, ['account_id' => (string) $this->a['4102']->id], $officer)->assertSessionHasNoErrors();
+        $this->assertSame((int) $this->a['4102']->id, (int) $t->fresh()->account_id);
     }
 }

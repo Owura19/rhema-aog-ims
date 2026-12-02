@@ -44,7 +44,7 @@ class LoanSyncTest extends TestCase
         $acc('3000', 'EQUITY', 'Equity', null, true);
         $acc('4300', 'Harvest', 'Income');
         $acc('4500', 'Project Offering', 'Income');
-        $acc('4100', 'Tithe', 'Income');
+        $acc('4200', 'Tithe', 'Income');
 
         $service = app(LoanService::class);
         $this->loan = $service->create([
@@ -98,7 +98,7 @@ class LoanSyncTest extends TestCase
 
     public function test_other_types_do_not_count(): void
     {
-        $this->record(['type' => 'Tithe', 'account_id' => $this->a['4100']->id]);
+        $this->record(['type' => 'Tithe', 'account_id' => $this->a['4200']->id]);
 
         $this->assertSame(0, LoanRepayment::count());
         $this->assertSame(1000.0, $this->loan->fresh()->balance());

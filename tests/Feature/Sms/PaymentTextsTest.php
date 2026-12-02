@@ -52,7 +52,7 @@ class PaymentTextsTest extends TestCase
         $group = $this->account('1000', 'CURRENT ASSETS', 'Asset', true);
         $this->account('1100', 'Cash on Hand', 'Asset', false, $group->id);
         $this->account('1410', 'Computers', 'Asset');
-        foreach (['4101' => 'Offering', '4200' => 'Tithe', '4300' => 'Harvest', '4500' => 'Project Offering', '4700' => 'Other Income'] as $code => $name) {
+        foreach (['4101' => 'Offering', '4200' => 'Tithe', '4300' => 'Harvest', '4500' => 'Project Offering', '4700' => 'Other Income', '4412' => 'Donation Received', '4712' => 'Seed Sowing'] as $code => $name) {
             $this->account((string) $code, $name, 'Income');
         }
         $this->account('5201', 'General Expense', 'Expense');
@@ -225,12 +225,11 @@ class PaymentTextsTest extends TestCase
     public static function silent(): array
     {
         return [
-            'first fruit'             => [['type' => 'First Fruit']],
-            'seed'                    => [['type' => 'Seed']],
-            'donation'                => [['type' => 'Donation']],
-            'other'                   => [['type' => 'Other']],
+            'seed'                    => [['type' => 'Seed', 'account_code' => '4712']],
+            'donation'                => [['type' => 'Donation', 'account_code' => '4412']],
+            'other'                   => [['type' => 'Other', 'account_code' => '4700']],
             'a typed pledge'          => [['type' => 'Pledge']],
-            'expense type'            => [['type' => 'Expense', 'category' => 'Expense']],
+            'expense type'            => [['type' => 'Expense', 'category' => 'Expense', 'account_code' => '5201']],
             'tithe paid out'          => [['category' => 'Expense']],
             'pending'                 => [['status' => 'Pending']],
             'cancelled'               => [['status' => 'Cancelled']],

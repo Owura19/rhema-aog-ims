@@ -64,9 +64,9 @@
 
            <div>
     <label class="form-label">Transaction Type <span style="color:red;">*</span></label>
-    <select name="type" class="form-control {{ $errors->has('type') ? 'is-invalid' : '' }}" onchange="setCategory(this.value)">
+    <select name="type" class="form-control {{ $errors->has('type') ? 'is-invalid' : '' }}" onchange="setCategory(this.value); fillPostingAccounts()">
         <option value="">Select type</option>
-        @foreach(['Tithe','Offering','Project Offering','Harvest','First Fruit','Seed','Pledge','Donation','Expense','Other'] as $type)
+        @foreach(\App\Support\PostingAccounts::types() as $type)
             <option value="{{ $type }}" {{ old('type') == $type ? 'selected' : '' }}>{{ $type }}</option>
         @endforeach
     </select>
@@ -76,26 +76,10 @@
 
 <div>
     <label class="form-label">Post to Account <span style="color:red;">*</span></label>
-    <select name="account_id" class="form-control {{ $errors->has('account_id') ? 'is-invalid' : '' }}">
-        <option value="">Select account</option>
-        @php
-            $grouped = $accounts->groupBy(fn($a) => optional($a->parent)->name ?? 'Other');
-        @endphp
-        @foreach($accounts->whereNotNull('parent_id')->groupBy('parent_id') as $parentId => $group)
-            <optgroup label="{{ optional($group->first()->parent)->name }}">
-                @foreach($group as $acct)
-                    <option value="{{ $acct->id }}" {{ old('account_id') == $acct->id ? 'selected' : '' }}>
-                        {{ $acct->code }} — {{ $acct->name }}
-                    </option>
-                @endforeach
-            </optgroup>
-        @endforeach
-        @foreach($accounts->where('parent_id', null) as $acct)
-            <option value="{{ $acct->id }}" {{ old('account_id') == $acct->id ? 'selected' : '' }}>
-                {{ $acct->code }} — {{ $acct->name }}
-            </option>
-        @endforeach
-    </select>
+    @include('finance._posting_account', [
+        'options' => $options, 'balance' => $balanceOptions, 'type' => old('type'), 'category' => old('category', 'Income'),
+        'selected' => old('account_id'), 'current' => null,
+    ])
     @error('account_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 
@@ -221,6 +205,7 @@ function setCategory(type) {
     } else {
         cat.value = 'Income';
     }
+    document.getElementById('direction-field').style.display = 'none';
 }
 
 function showPaymentFields(method) {
@@ -229,29 +214,14 @@ function showPaymentFields(method) {
     document.getElementById('bank-field').style.display   = (method === 'Bank Transfer' || method === 'Cheque') ? 'block' : 'none';
 }
 
-// Balance-sheet accounts for Asset/Liability transactions
-const balanceSheetAccounts = @json($balanceSheetAccounts->map(fn($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name.' ('.$a->type.')']));
-const incomeExpenseAccounts = @json($accounts->map(fn($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name]));
-const accountChildren = @json($accounts->groupBy('parent_id')->map(fn($g) => $g->map(fn($c) => $c->name)->values()));
-
 function onCategoryChange(cat) {
-    const dirField = document.getElementById('direction-field');
-    const acctSelect = document.querySelector('select[name="account_id"]');
-    const isBalanceSheet = (cat === 'Asset' || cat === 'Liability');
-
     // Show/hide the Direction field
-    dirField.style.display = isBalanceSheet ? 'block' : 'none';
-
-    // Only rebuild the account dropdown for Asset/Liability.
-    // For Income/Expense, keep the full grouped account tree rendered by Blade.
-    if (isBalanceSheet) {
-        const list = balanceSheetAccounts.filter(a => a.label.includes('('+cat+')'));
-        acctSelect.innerHTML = '<option value="">Select account</option>';
-        list.forEach(a => { acctSelect.innerHTML += `<option value="${a.id}">${a.label}</option>`; });
-    }
+    document.getElementById('direction-field').style.display = (cat === 'Asset' || cat === 'Liability') ? 'block' : 'none';
+    fillPostingAccounts();
 }
 
 // Run on load
+document.getElementById('direction-field').style.display = ['Asset', 'Liability'].includes(document.getElementById('category').value) ? 'block' : 'none';
 showPaymentFields('{{ old('payment_method', 'Cash') }}');
 
 const subcategories = {
@@ -337,18 +307,6 @@ function showSubcategory(type) {
 // Run on load for old values
 showSubcategory('{{ old('type', '') }}');
 
-function showSubcategoryFromAccount(accountId) {
-    const field  = document.getElementById('subcategory-field');
-    const select = document.getElementById('subcategory-select');
-    const kids = (accountChildren && accountChildren[accountId]) ? accountChildren[accountId] : [];
-    select.innerHTML = '<option value="">Select subcategory</option>';
-    if (kids.length > 0) {
-        field.style.display = 'block';
-        kids.forEach(name => { select.innerHTML += `<option value="${name}">${name}</option>`; });
-    } else {
-        field.style.display = 'none';
-    }
-}
 function showSubcategory(type) {}
 </script>
 
