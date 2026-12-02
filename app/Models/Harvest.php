@@ -68,7 +68,7 @@ class Harvest extends Model
 
     public function getOutstandingAttribute(): float
     {
-        return max(0, $this->total_pledged - $this->total_paid);
+        return Pledge::outstandingOf($this->pledges()->where('status', '!=', 'Cancelled')->with('payments')->get());
     }
 
     // Progress of actual money collected toward the target

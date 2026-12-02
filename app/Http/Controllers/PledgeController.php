@@ -53,7 +53,7 @@ class PledgeController extends Controller
             'active_count'    => Pledge::where('status', 'Active')->count(),
             'fulfilled_count' => Pledge::where('status', 'Fulfilled')->count(),
         ];
-        $summary['outstanding'] = max(0, $summary['total_pledged'] - $summary['total_collected']);
+        $summary['outstanding'] = Pledge::outstandingOf(Pledge::where('status', '!=', 'Cancelled')->with('payments')->get());
 
         $purposes = PledgePurpose::orderBy('name')->get();
         $years = Pledge::selectRaw('DISTINCT YEAR(date_pledged) as y')->orderByDesc('y')->pluck('y');
@@ -450,7 +450,7 @@ class PledgeController extends Controller
                 'count'     => $group->count(),
                 'pledged'   => $pledgedTotal,
                 'collected' => $collectedTotal,
-                'outstanding' => max(0, $pledgedTotal - $collectedTotal),
+                'outstanding' => Pledge::outstandingOf($group),
             ];
         })->sortBy(fn($row) => optional($row->service)->service_date ?? '9999-12-31')->values();
 

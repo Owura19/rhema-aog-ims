@@ -102,6 +102,19 @@ class Pledge extends Model
 
     // ── HELPERS ─────────────────────────────────────────────────
 
+    /**
+     * What is still owed across these pledges (load "payments" first): each pledge's own
+     * balance, never below zero, so one person's surplus does not cancel another's debt.
+     *
+     * @param  iterable<Pledge>  $pledges
+     */
+    public static function outstandingOf(iterable $pledges): float
+    {
+        $cents = fn ($amount) => (int) round((float) $amount * 100);
+
+        return collect($pledges)->sum(fn (Pledge $p) => max(0, $cents($p->amount_pledged) - $cents($p->payments->sum('amount')))) / 100;
+    }
+
     /** A pledge that only exists to hold harvest money from someone who made no pledge. */
     public function isGiver(): bool
     {
