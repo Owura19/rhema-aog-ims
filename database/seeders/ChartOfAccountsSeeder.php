@@ -58,6 +58,9 @@ class ChartOfAccountsSeeder extends Seeder
                 ['5104','B1-iv','Welfare'],
                 ['5105','B1-v','Women Ministry'],
                 ['5106','B1-vi','Scholarship & Needy'],
+                ['5107','B1-vii',"Christ Ambassadors (CA's)"],
+                ['5108','B1-viii','Youth Ministry'],
+                ['5109','B1-ix','Joy Fellowship'],
             ]],
             ['5200','B2','Administration Expenses', [
                 ['5201','B2-i','General Expense'],
@@ -65,6 +68,9 @@ class ChartOfAccountsSeeder extends Seeder
                 ['5203','B2-iii','Salaries & Staff Allowance'],
                 ['5204','B2-iv','SSNIT/2nd Tier/PAYE'],
                 ['5205','B2-v','Travel & Transport'],
+                ['5206','B2-vi','Atonsu District / Ash East / AG Ghana'],
+                ['5207','B2-vii','Meetings'],
+                ['5208','B2-viii','Official Entertainment'],
             ]],
             ['5300','B3','Other Expenses', [
                 ['5301','B3-i','Cleaning & Sanitation'],

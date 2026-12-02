@@ -88,7 +88,7 @@ return [
                 // General expenses: administration, other expenses and assets bought.
                 'expense_codes' => ['5102', '5201', '5202', '5203', '5204', '5205', '5301', '5302', '5303', '5304', '5305', '5306',
                     '5307', '5309', '5310', '5311', '5312', '5313', '1410', '1420', '1430', '1440'],
-                'expense_names' => ['Bank Charges'],
+                'expense_names' => ['Bank Charges', 'Atonsu District / Ash East / AG Ghana', 'Meetings', 'Official Entertainment'],
             ],
             [
                 'key' => 'akrb_52', 'heading' => 'ATWIMA KWANWOMA RURAL BANK ACCOUNT # 52', 'accounts' => ['1524'],
@@ -164,6 +164,7 @@ return [
                 ],
                 // Department and event expenses.
                 'expense_codes' => ['5101', '5103', '5104', '5105', '5314', '5315'],
+                'expense_names' => ["Christ Ambassadors (CA's)", 'Youth Ministry', 'Joy Fellowship'],
             ],
         ],
     ],
@@ -231,7 +232,8 @@ return [
         ['key' => 'donation', 'label' => 'Donation & Assistance', 'codes' => ['5303']],
         ['key' => 'refreshment', 'label' => 'Refreshment', 'codes' => ['5306']],
         ['key' => 'church_bus', 'label' => 'Church Bus', 'codes' => ['5102']],
-        ['key' => 'general', 'label' => 'General Expenses', 'codes' => ['5201']],
+        ['key' => 'general', 'label' => 'General Expenses', 'codes' => ['5201'],
+            'names' => ['Atonsu District / Ash East / AG Ghana', 'Meetings', 'Official Entertainment']],
         ['key' => 'school_fees', 'label' => 'School Fees', 'codes' => ['5311']],
         ['key' => 'travel', 'label' => 'Travel & Transport', 'codes' => ['5205']],
         ['key' => 'medical', 'label' => 'Medical', 'codes' => ['5305']],
@@ -245,5 +247,9 @@ return [
         ['key' => 'security', 'label' => 'Security', 'codes' => ['5312']],
         ['key' => 'council', 'label' => 'Dist/Reg/Gen. Council', 'codes' => ['5302']],
         ['key' => 'bank_charges', 'label' => 'Bank Charges', 'names' => ['Bank Charges']],
+        // Department expenses, each on its own line
+        ['key' => 'christ_ambassadors_expense', 'label' => "Christ Ambassadors (CA's)", 'names' => ["Christ Ambassadors (CA's)"]],
+        ['key' => 'youth_ministry_expense', 'label' => 'Youth Ministry', 'names' => ['Youth Ministry']],
+        ['key' => 'joy_fellowship_expense', 'label' => 'Joy Fellowship', 'names' => ['Joy Fellowship']],
     ],
 ];
