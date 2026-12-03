@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
+use App\Models\PaymentVoucher;
 use App\Services\LedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,11 @@ class BankTransactionController extends Controller
             $balances[$a->id] = (float) $sum;
         }
 
-        return view('bank.index', compact('transfers', 'accounts', 'balances'));
+        // Entries posted by a transfer voucher are changed on the voucher, not here.
+        $vouchers = PaymentVoucher::where('category', PaymentVoucher::TRANSFER)
+            ->whereIn('id', $transfers->pluck('source_id')->filter())->get()->keyBy('id');
+
+        return view('bank.index', compact('transfers', 'accounts', 'balances', 'vouchers'));
     }
 
     public function create()
@@ -70,6 +75,10 @@ class BankTransactionController extends Controller
             return redirect()->route('bank.index')->with('error', 'That entry is not a bank transaction.');
         }
 
+        if ($voucher = PaymentVoucher::forEntry($bank)) {
+            return $this->belongsToVoucher($voucher);
+        }
+
         $bank->load('lines');
         $debitLine  = $bank->lines->firstWhere('debit', '>', 0);   // destination (money in)
         $creditLine = $bank->lines->firstWhere('credit', '>', 0);  // source (money out)
@@ -94,6 +103,10 @@ class BankTransactionController extends Controller
     {
         if ($bank->source_type !== 'bank_transfer') {
             return redirect()->route('bank.index')->with('error', 'That entry is not a bank transaction.');
+        }
+
+        if ($voucher = PaymentVoucher::forEntry($bank)) {
+            return $this->belongsToVoucher($voucher);
         }
 
         $validated = $this->validateTransfer($request);
@@ -129,6 +142,10 @@ class BankTransactionController extends Controller
             return redirect()->route('bank.index')->with('error', 'That entry is not a bank transaction.');
         }
 
+        if ($voucher = PaymentVoucher::forEntry($bank)) {
+            return $this->belongsToVoucher($voucher);
+        }
+
         DB::transaction(function () use ($bank) {
             $bank->lines()->delete();
             $bank->delete();
@@ -138,6 +155,12 @@ class BankTransactionController extends Controller
     }
 
     // ── helpers ───────────────────────────────────────────────
+    private function belongsToVoucher(PaymentVoucher $voucher)
+    {
+        return redirect()->route('vouchers.show', $voucher)
+            ->with('error', "This transfer was posted by voucher {$voucher->voucher_no}. Edit or delete it from the voucher.");
+    }
+
     private function currentAssetAccounts()
     {
         $currentAssetsGroup = Account::where('code', '1000')->first();

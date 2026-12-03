@@ -60,7 +60,12 @@
                     <td style="font-family:monospace;font-weight:600;font-size:12.5px;">{{ $v->voucher_no }}</td>
                     <td style="font-size:13px;color:#64748b;">{{ $v->voucher_date->format('M d, Y') }}</td>
                     <td style="font-weight:600;color:#1e293b;">{{ $v->payee }}</td>
-                    <td style="font-size:13px;color:#64748b;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $v->description }}</td>
+                    <td style="font-size:13px;color:#64748b;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        @if($v->is_transfer)
+                        <div data-transfer><span class="badge" style="background:#ede9fe;color:#6d28d9;font-weight:600;">Transfer</span> {{ optional($v->cashAccount)->name }} &rarr; {{ optional($v->account)->name }}</div>
+                        @endif
+                        {{ $v->description }}
+                    </td>
                     <td style="text-align:right;font-weight:600;">GHS {{ number_format($v->amount, 2) }}</td>
                     <td style="text-align:center;"><span class="badge" style="background:{{ $v->status_color }}20;color:{{ $v->status_color }};font-weight:600;">{{ $v->status }}</span></td>
                     <td style="text-align:right;"><a href="{{ route('vouchers.show', $v) }}" style="color:#2563eb;text-decoration:none;font-size:13px;font-weight:600;">View</a></td>

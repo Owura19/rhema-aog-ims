@@ -106,4 +106,12 @@ class Account extends Model
     {
         return $query->where('is_active', true);
     }
+
+    /** The cash and bank accounts: the asset accounts directly under CURRENT ASSETS (1000). */
+    public function scopeCashAndBank($query)
+    {
+        $group = static::where('code', '1000')->value('id');
+
+        return $query->where('parent_id', $group ?? 0)->where('type', 'Asset')->where('is_group', false);
+    }
 }

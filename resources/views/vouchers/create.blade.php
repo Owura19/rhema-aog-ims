@@ -10,6 +10,7 @@
 </div>
 
 @if(session('error'))<div class="alert alert-danger" style="margin-bottom:16px;">{{ session('error') }}</div>@endif
+@if($errors->any())<div class="alert alert-danger" style="margin-bottom:16px;">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
 <form method="POST" action="{{ route('vouchers.store') }}">
 @csrf
@@ -31,8 +32,8 @@
             </div>
 
             <div>
-                <label class="form-label">Payee (Pay To) <span style="color:red;">*</span></label>
-                <input type="text" name="payee" value="{{ old('payee') }}" class="form-control" placeholder="Who is being paid" required>
+                <label class="form-label"><span id="payee-label">Payee (Pay To)</span> <span style="color:red;">*</span></label>
+                <input type="text" name="payee" id="payee" value="{{ old('payee') }}" class="form-control" placeholder="Who is being paid" required>
             </div>
 
             <div style="grid-column:span 2;">
@@ -42,30 +43,34 @@
 
             <div>
                 <label class="form-label">Category <span style="color:red;">*</span></label>
-                <select name="category" id="category" class="form-control" required onchange="filterAccounts(this.value)">
-                    <option value="Expense">Expense</option>
-                    <option value="Asset">Asset (newly acquired)</option>
+                <select name="category" id="category" class="form-control" required>
+                    @foreach(['Expense' => 'Expense', 'Asset' => 'Asset (newly acquired)', 'Transfer' => 'Bank Transfer'] as $value => $text)
+                    <option value="{{ $value }}" @selected(old('category') === $value)>{{ $text }}</option>
+                    @endforeach
                 </select>
             </div>
 
-            <div>
-                <label class="form-label">Charge to Account <span style="color:red;">*</span></label>
+            <div id="account-field">
+                <label class="form-label"><span id="account-label">Charge to Account</span> <span style="color:red;">*</span></label>
                 <select name="account_id" id="account_id" class="form-control" required>
                     <option value="">Select account</option>
                     @foreach($accounts as $a)
-                    <option value="{{ $a->id }}" data-type="{{ $a->type }}">{{ $a->code }} — {{ $a->name }} ({{ $a->type }})</option>
+                    <option value="{{ $a->id }}" data-type="{{ $a->type }}" @if($cashIds->contains($a->id)) data-cash @endif @if($transferIds->contains($a->id)) data-transfer @endif @selected(old('account_id') == $a->id)>{{ $a->code }} — {{ $a->name }} ({{ $a->type }})</option>
                     @endforeach
                 </select>
+                <div id="same-account" style="display:none;font-size:12px;color:#b91c1c;margin-top:4px;">The From and To accounts must be different.</div>
+                @error('account_id')<div style="font-size:12px;color:#b91c1c;margin-top:4px;">{{ $message }}</div>@enderror
             </div>
 
-            <div>
-                <label class="form-label">Pay From (Cash / Bank) <span style="color:red;">*</span></label>
-                <select name="cash_account_id" class="form-control" required>
+            <div id="cash-field">
+                <label class="form-label"><span id="cash-label">Pay From (Cash / Bank)</span> <span style="color:red;">*</span></label>
+                <select name="cash_account_id" id="cash_account_id" class="form-control" required>
                     <option value="">Select cash / bank</option>
                     @foreach($cashAccounts as $ca)
-                    <option value="{{ $ca->id }}">{{ $ca->code }} — {{ $ca->name }}</option>
+                    <option value="{{ $ca->id }}" @if($transferIds->contains($ca->id)) data-transfer @endif @selected(old('cash_account_id') == $ca->id)>{{ $ca->code }} — {{ $ca->name }}</option>
                     @endforeach
                 </select>
+                @error('cash_account_id')<div style="font-size:12px;color:#b91c1c;margin-top:4px;">{{ $message }}</div>@enderror
             </div>
 
             <div>
@@ -75,9 +80,9 @@
 
             <div>
                 <label class="form-label">Payment Method <span style="color:red;">*</span></label>
-                <select name="payment_method" class="form-control" onchange="toggleCheque(this.value)">
+                <select name="payment_method" id="payment_method" class="form-control" onchange="toggleCheque(this.value)">
                     @foreach(['Cash','Cheque','Bank Transfer','Mobile Money'] as $m)
-                    <option value="{{ $m }}">{{ $m }}</option>
+                    <option value="{{ $m }}" @selected(old('payment_method') === $m)>{{ $m }}</option>
                     @endforeach
                 </select>
             </div>
@@ -103,18 +108,11 @@
 </form>
 
 <script>
-function filterAccounts(cat) {
-    const sel = document.getElementById('account_id');
-    Array.from(sel.options).forEach(o => {
-        if (!o.dataset.type) return;
-        o.hidden = (o.dataset.type !== cat);
-    });
-    sel.value = '';
-}
 function toggleCheque(m) {
     document.getElementById('cheque-field').style.display = (m === 'Cheque') ? 'block' : 'none';
 }
-filterAccounts(document.getElementById('category').value);
+toggleCheque(document.getElementById('payment_method').value);
 </script>
+@include('vouchers._category_script')
 
 @endsection

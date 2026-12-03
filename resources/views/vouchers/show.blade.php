@@ -20,15 +20,20 @@
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px;">
             <div><div style="font-size:12px;color:#94a3b8;">Date</div><div style="font-weight:600;">{{ $voucher->voucher_date->format('M d, Y') }}</div></div>
-            <div><div style="font-size:12px;color:#94a3b8;">Payee</div><div style="font-weight:600;">{{ $voucher->payee }}</div></div>
+            <div><div style="font-size:12px;color:#94a3b8;">{{ $voucher->is_transfer ? 'Person handling the money' : 'Payee' }}</div><div style="font-weight:600;">{{ $voucher->payee }}</div></div>
             @if($voucher->paper_voucher_no)
             <div style="grid-column:span 2;"><div style="font-size:12px;color:#94a3b8;">Paper voucher no.</div><div style="font-weight:600;">{{ $voucher->paper_voucher_no }}</div></div>
             @endif
             <div style="grid-column:span 2;"><div style="font-size:12px;color:#94a3b8;">Purpose</div><div style="font-weight:600;">{{ $voucher->description }}</div></div>
-            <div><div style="font-size:12px;color:#94a3b8;">Category</div><div style="font-weight:600;">{{ $voucher->category }}</div></div>
+            <div><div style="font-size:12px;color:#94a3b8;">Category</div><div style="font-weight:600;">{{ $voucher->is_transfer ? 'Bank Transfer' : $voucher->category }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Amount</div><div style="font-weight:800;font-size:18px;color:#16a34a;">GHS {{ number_format($voucher->amount, 2) }}</div></div>
+            @if($voucher->is_transfer)
+            <div><div style="font-size:12px;color:#94a3b8;">From</div><div style="font-weight:600;">{{ optional($voucher->cashAccount)->name }}</div></div>
+            <div><div style="font-size:12px;color:#94a3b8;">To</div><div style="font-weight:600;">{{ optional($voucher->account)->name }}</div></div>
+            @else
             <div><div style="font-size:12px;color:#94a3b8;">Charge to</div><div style="font-weight:600;">{{ optional($voucher->account)->name }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Pay from</div><div style="font-weight:600;">{{ optional($voucher->cashAccount)->name }}</div></div>
+            @endif
             <div><div style="font-size:12px;color:#94a3b8;">Payment Method</div><div style="font-weight:600;">{{ $voucher->payment_method }}{{ $voucher->cheque_number ? ' (Chq '.$voucher->cheque_number.')' : '' }}</div></div>
             <div><div style="font-size:12px;color:#94a3b8;">Prepared by</div><div style="font-weight:600;">{{ optional($voucher->preparedBy)->name ?? '—' }}</div></div>
         </div>
@@ -47,6 +52,18 @@
         <div style="margin-bottom:20px;"><div style="font-size:12px;color:#94a3b8;">Notes</div><div style="color:#475569;">{{ $voucher->notes }}</div></div>
         @endif
 
+        @if($voucher->can_pay && session('overdraw'))
+        <div class="alert" data-overdraw style="background:#fef9c3;color:#854d0e;border:1px solid #fde047;border-radius:8px;padding:14px 18px;margin-bottom:20px;">
+            <div style="font-weight:700;"><i class="fas fa-triangle-exclamation"></i> Nothing has been posted yet: this would take the account below zero.</div>
+            <div style="font-size:13px;margin:6px 0 10px;">{{ optional($voucher->cashAccount)->name }} holds GHS {{ number_format(session('overdraw')['balance'], 2) }} in the books. Moving GHS {{ number_format($voucher->amount, 2) }} would leave GHS {{ number_format(session('overdraw')['after'], 2) }}. Check the amount and the account; the books may also be missing an opening balance or an earlier deposit.</div>
+            <form method="POST" action="{{ route('vouchers.pay', $voucher) }}">
+                @csrf @method('PATCH')
+                <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;"><input type="checkbox" name="confirm_overdraw" value="1" required> I have checked. Post it anyway.</label>
+                <button type="submit" class="btn-primary" style="background:#b45309;">Mark Done &amp; Post anyway</button>
+            </form>
+        </div>
+        @endif
+
         <!-- Actions -->
         <div class="toolbar">
             <a href="{{ route('vouchers.print', $voucher) }}" target="_blank" class="btn-outline"><i class="fas fa-print"></i> Print Voucher</a>
@@ -58,10 +75,10 @@
             </form>
             @endif
 
-            @if($voucher->can_pay)
-            <form method="POST" action="{{ route('vouchers.pay', $voucher) }}" onsubmit="return confirm('Mark as paid? This will post the payment to the accounts.');">
+            @if($voucher->can_pay && ! session('overdraw'))
+            <form method="POST" action="{{ route('vouchers.pay', $voucher) }}" onsubmit="return confirm('{{ $voucher->is_transfer ? 'Mark as done? This will move the money between the two accounts in the books.' : 'Mark as paid? This will post the payment to the accounts.' }}');">
                 @csrf @method('PATCH')
-                <button type="submit" class="btn-primary" style="background:#16a34a;"><i class="fas fa-money-bill-wave"></i> Mark Paid &amp; Post</button>
+                <button type="submit" class="btn-primary" style="background:#16a34a;"><i class="fas fa-money-bill-wave"></i> {{ $voucher->is_transfer ? 'Mark Done & Post' : 'Mark Paid & Post' }}</button>
             </form>
             @endif
 
@@ -73,12 +90,16 @@
             @endif
             @can('edit vouchers')
             <a href="{{ route('vouchers.edit', $voucher) }}" class="btn-outline" style="border-color:#c7d2fe;color:#4f46e5;"><i class="fas fa-pen"></i> Edit</a>
-            <form method="POST" action="{{ route('vouchers.destroy', $voucher) }}" onsubmit="return confirm('Delete this voucher permanently? Its posted transaction and ledger entry will also be removed. This cannot be undone.');">
+            <form method="POST" action="{{ route('vouchers.destroy', $voucher) }}" onsubmit="return confirm('Delete this voucher permanently? {{ $voucher->is_transfer ? 'Its ledger entry' : 'Its posted transaction and ledger entry' }} will also be removed. This cannot be undone.');">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn-outline" style="border-color:#fecaca;color:#dc2626;"><i class="fas fa-trash"></i> Delete</button>
             </form>
             @endcan
         </div>
+
+        @if($voucher->status === 'Paid' && ($entry = $voucher->transferEntry()))
+        <div style="margin-top:16px;font-size:13px;color:#16a34a;"><i class="fas fa-link"></i> Posted to the ledger as {{ $entry->reference }}: a transfer between the church's accounts, not a payment.</div>
+        @endif
 
         @if($voucher->status === 'Paid' && $voucher->transaction)
         <div style="margin-top:16px;font-size:13px;color:#16a34a;"><i class="fas fa-link"></i> Posted to accounts as transaction {{ optional($voucher->transaction)->reference }}.</div>

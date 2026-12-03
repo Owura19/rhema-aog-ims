@@ -20,7 +20,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Payment Voucher {{ $voucher->voucher_no }}</title>
+<title>{{ $voucher->is_transfer ? 'Transfer' : 'Payment' }} Voucher {{ $voucher->voucher_no }}</title>
 <style>
     *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;}
     body{background:#fff;color:#1a1a1a;}
@@ -55,10 +55,10 @@
 <div class="sheet">
     <div class="head">
         <h1>{{ config('app.name', 'Church') }}</h1>
-        <div class="sub">Payment Voucher</div>
+        <div class="sub">{{ $voucher->is_transfer ? 'Transfer' : 'Payment' }} Voucher</div>
     </div>
 
-    <div class="title-bar"><h2>PAYMENT VOUCHER</h2></div>
+    <div class="title-bar"><h2>{{ $voucher->is_transfer ? 'TRANSFER' : 'PAYMENT' }} VOUCHER</h2></div>
 
     <div class="meta">
         <div>Voucher No: <span class="no">{{ $voucher->voucher_no }}</span></div>
@@ -66,10 +66,18 @@
     </div>
 
     <table class="body">
+        @if($voucher->is_transfer)
+        <tr><td class="label">From</td><td>{{ optional($voucher->cashAccount)->name }}</td></tr>
+        <tr><td class="label">To</td><td>{{ optional($voucher->account)->name }}</td></tr>
+        <tr><td class="label">Handled by</td><td>{{ $voucher->payee }}</td></tr>
+        <tr><td class="label">Reason for Transfer</td><td>{{ $voucher->description }}</td></tr>
+        <tr><td class="label">Method</td><td>{{ $voucher->payment_method }}@if($voucher->cheque_number) (Cheque {{ $voucher->cheque_number }})@endif</td></tr>
+        @else
         <tr><td class="label">Pay To (Payee)</td><td>{{ $voucher->payee }}</td></tr>
         <tr><td class="label">Being Payment For</td><td>{{ $voucher->description }}</td></tr>
         <tr><td class="label">Category</td><td>{{ $voucher->category }}@if($voucher->account) — {{ $voucher->account->code }} {{ $voucher->account->name }}@endif</td></tr>
         <tr><td class="label">Paid From</td><td>{{ optional($voucher->cashAccount)->name }} · {{ $voucher->payment_method }}@if($voucher->cheque_number) (Cheque {{ $voucher->cheque_number }})@endif</td></tr>
+        @endif
         <tr class="amount-row">
             <td class="label">Amount</td>
             <td>GHS {{ number_format($voucher->amount, 2) }}
@@ -85,12 +93,12 @@
             <div class="sig"><div class="line"></div><div class="role">Checked By</div><div class="hint">Name &amp; Signature · Date</div></div>
             <div class="sig"><div class="line"></div><div class="role">Approved By (Authority 1)</div><div class="hint">Name &amp; Signature · Date</div></div>
             <div class="sig"><div class="line"></div><div class="role">Approved By (Authority 2)</div><div class="hint">Name &amp; Signature · Date</div></div>
-            <div class="sig"><div class="line"></div><div class="role">Received By (Payee)</div><div class="hint">Name &amp; Signature · Date</div></div>
+            <div class="sig"><div class="line"></div><div class="role">{{ $voucher->is_transfer ? 'Handled By' : 'Received By (Payee)' }}</div><div class="hint">Name &amp; Signature · Date</div></div>
         </div>
     </div>
 
     <div class="foot">
-        This voucher must be authorized by at least two signatories before payment is released.<br>
+        This voucher must be authorized by at least two signatories before {{ $voucher->is_transfer ? 'the money is moved' : 'payment is released' }}.<br>
         Generated {{ now()->format('M d, Y g:i A') }} · Current status: {{ $voucher->status }}
     </div>
 </div>

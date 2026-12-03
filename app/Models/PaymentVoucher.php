@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class PaymentVoucher extends Model
 {
+    /**
+     * The category for money moved between the church's own cash and bank accounts. Such a
+     * voucher moves it from cash_account_id to account_id, has no transaction, and posts one
+     * 'bank_transfer' journal entry whose source_id is the voucher's id.
+     */
+    public const TRANSFER = 'Transfer';
+
+    public const ENTRY_SOURCE = 'bank_transfer';
+
     protected $fillable = [
         'voucher_no', 'paper_voucher_no', 'voucher_date', 'payee', 'description',
         'category', 'account_id', 'cash_account_id',
@@ -31,6 +40,26 @@ class PaymentVoucher extends Model
     public function transaction()  { return $this->belongsTo(Transaction::class, 'transaction_id'); }
 
     // ── HELPERS ───────────────────────────────────────────────
+    public function getIsTransferAttribute(): bool { return $this->category === self::TRANSFER; }
+
+    /** The voucher that posted a journal entry, if a transfer voucher did. */
+    public static function forEntry(?JournalEntry $entry): ?self
+    {
+        if (! $entry || $entry->source_type !== self::ENTRY_SOURCE || ! $entry->source_id) {
+            return null;
+        }
+
+        return static::where('category', self::TRANSFER)->find($entry->source_id);
+    }
+
+    /** A paid transfer's journal entry. */
+    public function transferEntry(): ?JournalEntry
+    {
+        return $this->is_transfer
+            ? JournalEntry::where('source_type', self::ENTRY_SOURCE)->where('source_id', $this->id)->first()
+            : null;
+    }
+
     public function getStatusColorAttribute(): string
     {
         return [

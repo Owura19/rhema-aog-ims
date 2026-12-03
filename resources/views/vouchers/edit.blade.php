@@ -8,7 +8,7 @@
 @if(session('error'))<div class="alert alert-danger" style="margin-bottom:16px;">{{ session('error') }}</div>@endif
 @if($errors->any())<div class="alert alert-danger" style="margin-bottom:16px;">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 @if($voucher->status === 'Paid')
-<div class="alert" style="background:#fef9c3; color:#854d0e; margin-bottom:16px; padding:12px; border-radius:8px;"><i class="fas fa-exclamation-triangle"></i> This voucher is <strong>Paid</strong>. Editing it will also update its posted transaction and re-post the ledger entry.</div>
+<div class="alert" style="background:#fef9c3; color:#854d0e; margin-bottom:16px; padding:12px; border-radius:8px;"><i class="fas fa-exclamation-triangle"></i> This voucher is <strong>Paid</strong>. Editing it will also {{ $voucher->is_transfer ? 're-post its ledger entry' : 'update its posted transaction and re-post the ledger entry' }}.</div>
 @endif
 <form method="POST" action="{{ route('vouchers.update', $voucher) }}">
 @csrf
@@ -27,7 +27,7 @@
                 <div style="font-size:12px;color:#94a3b8;margin-top:4px;">The number written on the paper voucher</div>
             </div>
             <div>
-                <label class="form-label">Payee (Pay To) <span style="color:red;">*</span></label>
+                <label class="form-label"><span id="payee-label">Payee (Pay To)</span> <span style="color:red;">*</span></label>
                 <input type="text" name="payee" value="{{ old('payee', $voucher->payee) }}" class="form-control" required>
             </div>
             <div style="grid-column:span 2;">
@@ -36,28 +36,36 @@
             </div>
             <div>
                 <label class="form-label">Category <span style="color:red;">*</span></label>
-                <select name="category" class="form-control" required>
-                    <option value="Expense" {{ old('category', $voucher->category)=='Expense'?'selected':'' }}>Expense</option>
-                    <option value="Asset" {{ old('category', $voucher->category)=='Asset'?'selected':'' }}>Asset (newly acquired)</option>
+                <select name="category" id="category" class="form-control" required>
+                    {{-- a paid voucher cannot move between Bank Transfer and the other two --}}
+                    @foreach(['Expense' => 'Expense', 'Asset' => 'Asset (newly acquired)', 'Transfer' => 'Bank Transfer'] as $value => $text)
+                    @if($voucher->status !== 'Paid' || $voucher->is_transfer === ($value === 'Transfer'))
+                    <option value="{{ $value }}" @selected(old('category', $voucher->category) === $value)>{{ $text }}</option>
+                    @endif
+                    @endforeach
                 </select>
             </div>
             <div>
                 <label class="form-label">Amount (GHS) <span style="color:red;">*</span></label>
                 <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount', $voucher->amount) }}" class="form-control" required>
             </div>
-            <div>
-                <label class="form-label">Expense / Asset Account <span style="color:red;">*</span></label>
-                <select name="account_id" class="form-control" required>
+            <div id="account-field">
+                <label class="form-label"><span id="account-label">Expense / Asset Account</span> <span style="color:red;">*</span></label>
+                <select name="account_id" id="account_id" class="form-control" required>
+                    <option value="">Select account</option>
                     @foreach($accounts as $acc)
-                    <option value="{{ $acc->id }}" {{ old('account_id', $voucher->account_id)==$acc->id?'selected':'' }}>{{ $acc->code }} — {{ $acc->name }}</option>
+                    {{-- an Asset voucher already charged to a cash account keeps it on offer --}}
+                    <option value="{{ $acc->id }}" @if($cashIds->contains($acc->id) && ! ($voucher->category === 'Asset' && $voucher->account_id === $acc->id)) data-cash @endif @if($transferIds->contains($acc->id)) data-transfer @endif @selected(old('account_id', $voucher->account_id) == $acc->id)>{{ $acc->code }} — {{ $acc->name }}</option>
                     @endforeach
                 </select>
+                <div id="same-account" style="display:none;font-size:12px;color:#b91c1c;margin-top:4px;">The From and To accounts must be different.</div>
             </div>
-            <div>
-                <label class="form-label">Paid From (Cash/Bank) <span style="color:red;">*</span></label>
-                <select name="cash_account_id" class="form-control" required>
+            <div id="cash-field">
+                <label class="form-label"><span id="cash-label">Paid From (Cash/Bank)</span> <span style="color:red;">*</span></label>
+                <select name="cash_account_id" id="cash_account_id" class="form-control" required>
+                    <option value="">Select cash / bank</option>
                     @foreach($accounts as $acc)
-                    <option value="{{ $acc->id }}" {{ old('cash_account_id', $voucher->cash_account_id)==$acc->id?'selected':'' }}>{{ $acc->code }} — {{ $acc->name }}</option>
+                    <option value="{{ $acc->id }}" @if($transferIds->contains($acc->id)) data-transfer @endif @selected(old('cash_account_id', $voucher->cash_account_id) == $acc->id)>{{ $acc->code }} — {{ $acc->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -85,4 +93,5 @@
     </div>
 </div>
 </form>
+@include('vouchers._category_script')
 @endsection

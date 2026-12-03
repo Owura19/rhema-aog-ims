@@ -47,6 +47,7 @@
                         $debitLine = $t->lines->firstWhere('debit', '>', 0);
                         $creditLine = $t->lines->firstWhere('credit', '>', 0);
                         $amount = $debitLine ? $debitLine->debit : 0;
+                        $voucher = $vouchers->get($t->source_id);
                     @endphp
                     <tr>
                         <td style="font-size:13px;color:#64748b;">{{ \Carbon\Carbon::parse($t->entry_date)->format('M d, Y') }}</td>
@@ -56,12 +57,16 @@
                         <td style="font-size:13px;">{{ $debitLine && $debitLine->account ? $debitLine->account->name : '—' }}</td>
                         <td style="text-align:right;font-weight:700;">{{ number_format($amount, 2) }}</td>
                         <td style="text-align:right;white-space:nowrap;">
+                            @if($voucher)
+                            <a href="{{ route('vouchers.show', $voucher) }}" style="color:#6d28d9;text-decoration:none;font-size:12.5px;font-weight:600;">Voucher {{ $voucher->voucher_no }}</a>
+                            @else
                             <a href="{{ route('bank.edit', $t) }}" style="color:#2563eb;text-decoration:none;font-size:12.5px;font-weight:600;margin-right:10px;">Edit</a>
                             <form method="POST" action="{{ route('bank.destroy', $t) }}" style="display:inline;" onsubmit="return confirm('Delete this bank transaction? This will reverse its effect on the balances.');">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" style="background:none;border:none;color:#dc2626;font-size:12.5px;font-weight:600;cursor:pointer;padding:0;">Delete</button>
                             </form>
+                            @endif
                         </td>
                     </tr>
                 @empty
