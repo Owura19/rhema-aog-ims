@@ -30,6 +30,12 @@
                 <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ $s }}</option>
                 @endforeach
             </select>
+            <input type="search" name="search" value="{{ $search }}" class="form-control" style="width:auto;flex:1 1 220px;max-width:340px;"
+                   placeholder="Payee, purpose, voucher no. or amount" aria-label="Search vouchers">
+            <button type="submit" class="btn-primary btn-sm"><i class="fas fa-search"></i> Search</button>
+            @if($search !== '' || request()->filled('status'))
+            <a href="{{ route('vouchers.index') }}" style="font-size:13px;color:#64748b;">Clear</a>
+            @endif
         </form>
     </div>
 </div>
@@ -62,7 +68,15 @@
                 @empty
                 <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:36px;">
                     <i class="fas fa-file-invoice-dollar" style="font-size:26px;color:#cbd5e1;"></i>
-                    <div style="margin-top:10px;">No vouchers yet. Create one to get started.</div>
+                    <div style="margin-top:10px;">
+                        @if($search !== '')
+                            No vouchers match "{{ $search }}"{{ request()->filled('status') ? ' with status ' . request('status') : '' }}.
+                        @elseif(request()->filled('status'))
+                            No vouchers with status {{ request('status') }}.
+                        @else
+                            No vouchers yet. Create one to get started.
+                        @endif
+                    </div>
                 </td></tr>
                 @endforelse
             </tbody>

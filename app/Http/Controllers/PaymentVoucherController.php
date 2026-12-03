@@ -6,6 +6,7 @@ use App\Models\PaymentVoucher;
 use App\Models\Account;
 use App\Models\Transaction;
 use App\Services\LedgerService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class PaymentVoucherController extends Controller
@@ -18,6 +19,12 @@ class PaymentVoucherController extends Controller
             $query->where('status', $request->status);
         }
 
+        // (a hand-typed ?search[]=… is ignored)
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        if ($search !== '') {
+            $this->search($query, $search);
+        }
+
         $vouchers = $query->paginate(20)->withQueryString();
 
         $stats = [
@@ -26,7 +33,24 @@ class PaymentVoucherController extends Controller
             'paid'     => PaymentVoucher::where('status', 'Paid')->sum('amount'),
         ];
 
-        return view('vouchers.index', compact('vouchers', 'stats'));
+        return view('vouchers.index', compact('vouchers', 'stats', 'search'));
+    }
+
+    /** Partial match on the voucher's text columns and, for a number, its amount. */
+    private function search(Builder $query, string $term): void
+    {
+        // % and _ are ordinary characters to the person typing them
+        $like = fn (string $value) => '%' . addcslashes($value, '\\%_') . '%';
+
+        $query->where(function (Builder $q) use ($term, $like) {
+            foreach (['voucher_no', 'paper_voucher_no', 'payee', 'description', 'cheque_number', 'notes'] as $column) {
+                $q->orWhere($column, 'like', $like($term));
+            }
+            // "3200", "3,200" and "3,200.00" all look for the amount, stored as 3200.00
+            if (preg_match('/^(\d{1,3}(,\d{3})+|\d+)(\.\d{0,2})?$/', $term)) {
+                $q->orWhereRaw('CAST(amount AS CHAR) LIKE ?', [$like(str_replace(',', '', $term))]);
+            }
+        });
     }
 
     public function create()
