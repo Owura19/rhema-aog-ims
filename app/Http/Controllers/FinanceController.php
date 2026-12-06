@@ -641,6 +641,20 @@ class FinanceController extends Controller
             ->with('success', "Transaction {$ref} deleted.");
     }
 
+    /**
+     * The "Breakdown by Type" line of a transaction. A Pledge-type transaction is a Harvest when it is
+     * the payment (a pledge_payments row, not deleted) of a pledge (even a deleted one) whose purpose is a harvest one (the
+     * name holds "harvest", as PledgePurpose::isHarvest does). With no pledge payment at all it is a
+     * Harvest only when posted to account 4300 (Harvest Proceeds). Other pledge payments stay Pledge.
+     */
+    private const HARVEST_LINE_SQL = "CASE WHEN transactions.type = 'Pledge' AND ("
+        . "EXISTS (SELECT 1 FROM pledge_payments pp JOIN pledges pl ON pl.id = pp.pledge_id"
+        . " JOIN pledge_purposes pu ON pu.id = pl.pledge_purpose_id"
+        . " WHERE pp.transaction_id = transactions.id AND pp.deleted_at IS NULL AND LOWER(pu.name) LIKE '%harvest%')"
+        . " OR (NOT EXISTS (SELECT 1 FROM pledge_payments pp2 WHERE pp2.transaction_id = transactions.id AND pp2.deleted_at IS NULL)"
+        . " AND transactions.account_id = (SELECT a.id FROM accounts a WHERE a.code = '4300' LIMIT 1))"
+        . ") THEN 'Harvest' ELSE transactions.type END";
+
     public function report(Request $request)
     {
         $year  = $request->get('year', now()->year);
@@ -689,10 +703,14 @@ class FinanceController extends Controller
         $expense = (clone $query)->where('category', 'Expense')->sum('amount');
         $balance = $income - $expense;
 
-        $byType = Transaction::selectRaw('type, category, SUM(amount) as total, COUNT(*) as count')
+        // One Harvest line: Harvest-type transactions plus the Pledge-type payments on harvest pledges
+        // (display only: the cards and the grand total are unchanged, every transaction is counted once).
+        $byType = Transaction::selectRaw(self::HARVEST_LINE_SQL . ' as line, category, SUM(amount) as total, COUNT(*) as count')
             ->tap($scope)
-            ->groupBy('type', 'category')
-            ->get();
+            ->groupBy('line', 'category')
+            ->orderBy('line')->orderBy('category')
+            ->get()
+            ->each(fn ($row) => $row->type = $row->line);
 
         // Monthly Breakdown: the whole year when Year/Month is used (as before); the months the range touches otherwise.
         $monthly = Transaction::selectRaw('YEAR(transaction_date) as yr, MONTH(transaction_date) as month, category, SUM(amount) as total')
