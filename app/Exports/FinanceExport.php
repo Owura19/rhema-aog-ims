@@ -2,48 +2,46 @@
 
 namespace App\Exports;
 
-use App\Models\Transaction;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * The Excel finance report: IE, INCOME NOTE, EXPENDITURE NOTE and ACTUALS.
+ *
+ * Every row is built from the account the confirmed transactions are posted to (see
+ * FinanceFigures and config weekly_report.excel). Money on no row is shown on an
+ * "Unclassified" row, so on every sheet the rows add up to the TOTAL.
+ */
 class FinanceExport
 {
     protected int $year;
-    protected string $churchName;
-    protected string $branch;
-    protected string $location;
 
-    // Subcategory groupings
-    private array $b1Subcats = [
-        'Funeral Dept', 'Transport (Bus)', 'Wednesday Prayer',
-        'Welfare', 'Women Ministry', 'Scholarship & Needy',
-    ];
+    /** @var array{income: array, expense: array} */
+    private array $figures;
 
-    private array $b2Subcats = [
-        'General Expense', "Rt. Pastor's Pension Payments",
-        'Salaries & Staff Allowance', 'SSNIT/2nd Tier/PAYE', 'Travel & Transport',
-    ];
-
-    private array $b3Subcats = [
-        'Cleaning & Sanitation', 'Gen. Coun/Tithe on Tithe', 'Donation (Expense)',
-        'Internet & Comm Cost', 'Medicals', 'Refreshments', 'Repairs & Maintenance',
-        'Retreat/Revival/Seminar', 'Printing & Stationery', 'Utility Bills',
-        'School Fees', 'Security & Police on Duty', 'Satellite Church',
-    ];
-
-    public function __construct(int $year = null)
+    public function __construct(?int $year = null)
     {
-        $this->year       = $year ?? now()->year;
-        $this->churchName = 'GRACEWORLD INTERNATIONAL';
-        $this->branch     = 'MAIN BRANCH';
-        $this->location   = 'KUMASI';
+        $this->year = $year ?? now()->year;
     }
 
-    public function download()
+    public function download(): StreamedResponse
     {
+        $writer = new Xlsx($this->spreadsheet());
+
+        return response()->streamDownload(fn () => $writer->save('php://output'), 'Rhema_Finance_' . $this->year . '.xlsx', [
+            'Content-Type'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    public function spreadsheet(): Spreadsheet
+    {
+        $this->figures = (new FinanceFigures($this->year))->build();
+
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
         $this->buildIESheet($spreadsheet);
@@ -51,62 +49,11 @@ class FinanceExport
         $this->buildExpenditureNoteSheet($spreadsheet);
         $this->buildActualsSheet($spreadsheet);
         $spreadsheet->setActiveSheetIndex(0);
-        $writer   = new Xlsx($spreadsheet);
-        $filename = 'Rhema_Finance_' . $this->year . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
-        $writer->save('php://output');
-        exit;
+
+        return $spreadsheet;
     }
 
     // ── HELPERS ───────────────────────────────────────────
-
-    private function getMonthlyAmount(string $type, int $month): float
-    {
-        return Transaction::where('type', $type)
-            ->where('category', 'Income')
-            ->whereYear('transaction_date', $this->year)
-            ->whereMonth('transaction_date', $month)
-            ->where('status', 'Confirmed')
-            ->sum('amount');
-    }
-
-    private function getMonthlyBySubcategory(string $subcategory, int $month): float
-    {
-        return Transaction::where('subcategory', $subcategory)
-            ->whereYear('transaction_date', $this->year)
-            ->whereMonth('transaction_date', $month)
-            ->where('status', 'Confirmed')
-            ->sum('amount');
-    }
-
-    private function getMonthlyBySubcategoryGroup(array $subcategories, int $month): float
-    {
-        return Transaction::whereIn('subcategory', $subcategories)
-            ->whereYear('transaction_date', $this->year)
-            ->whereMonth('transaction_date', $month)
-            ->where('status', 'Confirmed')
-            ->sum('amount');
-    }
-
-    private function getAllIncome(int $month): float
-    {
-        return Transaction::where('category', 'Income')
-            ->whereYear('transaction_date', $this->year)
-            ->whereMonth('transaction_date', $month)
-            ->where('status', 'Confirmed')
-            ->sum('amount');
-    }
-
-    private function getAllExpense(int $month): float
-    {
-        return Transaction::where('category', 'Expense')
-            ->whereYear('transaction_date', $this->year)
-            ->whereMonth('transaction_date', $month)
-            ->where('status', 'Confirmed')
-            ->sum('amount');
-    }
 
     private function styleHeader($sheet, string $range, string $bg = '1a3c5e', string $fg = 'FFFFFF'): void
     {
@@ -158,18 +105,113 @@ class FinanceExport
         }
     }
 
-    private function writeMonthlyRow($sheet, int $row, array $monthlyAmounts): array
+    /** A figure in cedis, or "-" for none. */
+    private function cedis(int $pesewas): float|string
     {
-        $col   = 'D';
-        $total = 0;
+        return $pesewas === 0 ? '-' : round($pesewas / 100, 2);
+    }
+
+    /**
+     * Writes twelve months and the total of one row, starting at $col.
+     *
+     * @param  array<int, int>  $months  pesewas, by month 1..12
+     * @return string the column of the total
+     */
+    private function writeFigures($sheet, int $row, string $col, array $months, int $total): string
+    {
         foreach (range(1, 12) as $m) {
-            $amt = $monthlyAmounts[$m] ?? 0;
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $total += $amt;
+            $sheet->setCellValue($col . $row, $this->cedis($months[$m]));
             $col++;
         }
-        $sheet->setCellValue($col . $row, $total ?: '-');
-        return ['lastCol' => $col, 'total' => $total];
+        $sheet->setCellValue($col . $row, $this->cedis($total));
+
+        return $col;
+    }
+
+    /** The Unclassified row looks different once it holds money. */
+    private function styleUnclassified($sheet, int $row, string $first, string $last, array $unclassified): void
+    {
+        $this->styleRow($sheet, "{$first}{$row}:{$last}{$row}", $unclassified['total'] !== 0 ? 'fef3c7' : 'f8fafc');
+        $this->setCurrency($sheet, "{$first}{$row}:{$last}{$row}");
+        if ($unclassified['total'] !== 0) {
+            $sheet->getStyle("{$first}{$row}:{$last}{$row}")->getFont()->setBold(true)->getColor()->setRGB('92400e');
+        }
+    }
+
+    private function sectionHeader($sheet, int $row, string $text, string $color, string $fill, string $lastCol): void
+    {
+        $sheet->mergeCells("A{$row}:{$lastCol}{$row}");
+        $sheet->setCellValue("A{$row}", $text);
+        $sheet->getStyle("A{$row}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => $color]],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $fill]],
+        ]);
+    }
+
+    /**
+     * Particulars rows (one per income or expenditure row, then Unclassified, then the total).
+     * IE has a REF column; ACTUALS does not.
+     *
+     * @return array{int, string} the next free row, and the last column
+     */
+    private function writeRows($sheet, int $row, array $block, string $totalLabel, string $firstFigure, bool $withRef): array
+    {
+        $last = $firstFigure;
+        foreach ($block['rows'] as $i => $line) {
+            $sheet->setCellValue('A' . $row, (string) ($i + 1));
+            $sheet->setCellValue('B' . $row, $line['label']);
+            if ($withRef) {
+                $sheet->setCellValue('C' . $row, $line['ref']);
+            }
+            $last = $this->writeFigures($sheet, $row, $firstFigure, $line['months'], $line['total']);
+            $this->styleRow($sheet, 'A' . $row . ':' . $last . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
+            $this->setCurrency($sheet, $firstFigure . $row . ':' . $last . $row);
+            $row++;
+        }
+
+        $sheet->setCellValue('B' . $row, $block['unclassified']['label']);
+        $this->writeFigures($sheet, $row, $firstFigure, $block['unclassified']['months'], $block['unclassified']['total']);
+        $this->styleUnclassified($sheet, $row, 'A', $last, $block['unclassified']);
+        $row++;
+
+        $sheet->setCellValue('B' . $row, $totalLabel);
+        $this->writeFigures($sheet, $row, $firstFigure, $block['months'], $block['total']);
+        $this->styleTotalRow($sheet, 'A' . $row . ':' . $last . $row);
+        $this->setCurrency($sheet, $firstFigure . $row . ':' . $last . $row);
+
+        return [$row + 2, $last];
+    }
+
+    /** The balance row: income less expenditure, month by month. */
+    private function writeBalance($sheet, int $row, string $label, string $firstFigure, string $fill): void
+    {
+        $income = $this->figures['income'];
+        $expense = $this->figures['expense'];
+        $months = [];
+        foreach (range(1, 12) as $m) {
+            $months[$m] = $income['months'][$m] - $expense['months'][$m];
+        }
+
+        $sheet->setCellValue('A' . $row, 'C');
+        $sheet->setCellValue('B' . $row, $label);
+        $last = $this->writeFigures($sheet, $row, $firstFigure, $months, $income['total'] - $expense['total']);
+        $sheet->getStyle('A' . $row . ':' . $last . $row)->applyFromArray([
+            'font'    => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'    => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $fill]],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_MEDIUM]],
+        ]);
+        $this->setCurrency($sheet, $firstFigure . $row . ':' . $last . $row);
+    }
+
+    private function monthHeaders($sheet, int $row, string $col): string
+    {
+        foreach ($this->months() as $m) {
+            $sheet->setCellValue($col . $row, strtoupper($m));
+            $col++;
+        }
+        $sheet->setCellValue($col . $row, 'TOTAL');
+
+        return $col;
     }
 
     // ── SHEET 1 — IE SUMMARY ──────────────────────────────
@@ -178,22 +220,22 @@ class FinanceExport
     {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('IE');
-        $months = $this->months();
 
-        // Header
+        // Header: the church, then the two lines the weekly report prints under it
+        [$line2, $line3] = array_pad(config('weekly_report.church_headings', []), 2, '');
         $sheet->mergeCells('A1:P1');
-        $sheet->setCellValue('A1', $this->churchName);
+        $sheet->setCellValue('A1', config('app.name'));
         $sheet->getStyle('A1')->applyFromArray([
             'font'      => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1a3c5e']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
         $sheet->mergeCells('A2:P2');
-        $sheet->setCellValue('A2', '- ' . $this->branch);
+        $sheet->setCellValue('A2', $line2);
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $sheet->mergeCells('A3:P3');
-        $sheet->setCellValue('A3', $this->location);
+        $sheet->setCellValue('A3', $line3);
         $sheet->getStyle('A3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $sheet->mergeCells('A4:P4');
@@ -208,132 +250,56 @@ class FinanceExport
         $sheet->setCellValue('A6', '#');
         $sheet->setCellValue('B6', 'PARTICULARS');
         $sheet->setCellValue('C6', 'REF');
-        $col = 'D';
-        foreach ($months as $m) {
-            $sheet->setCellValue($col . '6', strtoupper($m));
-            $col++;
-        }
-        $sheet->setCellValue($col . '6', 'TOTAL');
-        $this->styleHeader($sheet, 'A6:' . $col . '6');
+        $last = $this->monthHeaders($sheet, 6, 'D');
+        $this->styleHeader($sheet, 'A6:' . $last . '6');
         $sheet->getRowDimension(6)->setRowHeight(25);
 
-        // ── SECTION A — INCOME ──
-        $row = 7;
-        $sheet->mergeCells('A' . $row . ':P' . $row);
-        $sheet->setCellValue('A' . $row, 'A   INCOME — INFLOWS');
-        $sheet->getStyle('A' . $row)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => '15803d']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'dcfce7']],
-        ]);
-        $row++;
+        $this->sectionHeader($sheet, 7, 'A   INCOME — INFLOWS', '15803d', 'dcfce7', 'P');
+        [$row] = $this->writeRows($sheet, 8, $this->figures['income'], 'TOTAL INCOME', 'D', true);
 
-        $incomeItems = [
-            ['1', 'General Offering',       'A1', 'Offering'],
-            ['2', 'Tithe',                  'A2', 'Tithe'],
-            ['3', 'Harvest Proceeds',        'A3', 'First Fruit'],
-            ['4', 'Departmental Proceeds',   'A4', 'Donation'],
-            ['5', 'Project Offering',        'A5', 'Pledge'],
-            ['6', 'Seed Sowing',             'A6', 'Seed'],
-            ['7', 'Others',                  'A7', 'Other'],
-        ];
+        $this->sectionHeader($sheet, $row, 'B   EXPENDITURE — OUTFLOWS', 'b91c1c', 'fee2e2', 'P');
+        [$row] = $this->writeRows($sheet, $row + 1, $this->figures['expense'], 'TOTAL EXPENDITURE', 'D', true);
 
-        $grandIncome = 0;
-        foreach ($incomeItems as $item) {
-            $sheet->setCellValue('A' . $row, $item[0]);
-            $sheet->setCellValue('B' . $row, $item[1]);
-            $sheet->setCellValue('C' . $row, $item[2]);
-            $amounts = [];
-            foreach (range(1, 12) as $m) {
-                $amounts[$m] = $this->getMonthlyAmount($item[3], $m);
-            }
-            $result = $this->writeMonthlyRow($sheet, $row, $amounts);
-            $this->styleRow($sheet, 'A' . $row . ':' . $result['lastCol'] . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-            $this->setCurrency($sheet, 'D' . $row . ':' . $result['lastCol'] . $row);
-            $row++;
-        }
-
-        // Total Income
-        $sheet->setCellValue('B' . $row, 'TOTAL INCOME');
-        $col = 'D';
-        foreach (range(1, 12) as $m) {
-            $amt = $this->getAllIncome($m);
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $grandIncome += $amt;
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, $grandIncome ?: '-');
-        $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-        $this->setCurrency($sheet, 'D' . $row . ':' . $col . $row);
-        $row += 2;
-
-        // ── SECTION B — EXPENDITURE ──
-        $sheet->mergeCells('A' . $row . ':P' . $row);
-        $sheet->setCellValue('A' . $row, 'B   EXPENDITURE — OUTFLOWS');
-        $sheet->getStyle('A' . $row)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'b91c1c']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'fee2e2']],
-        ]);
-        $row++;
-
-        $expItems = [
-            ['1', 'Department Expenses', 'B1', $this->b1Subcats],
-            ['2', 'Administration',      'B2', $this->b2Subcats],
-            ['3', 'Other Expenses',      'B3', $this->b3Subcats],
-        ];
-
-        $grandExpense = 0;
-        foreach ($expItems as $item) {
-            $sheet->setCellValue('A' . $row, $item[0]);
-            $sheet->setCellValue('B' . $row, $item[1]);
-            $sheet->setCellValue('C' . $row, $item[2]);
-            $col = 'D';
-            $rowTotal = 0;
-            foreach (range(1, 12) as $m) {
-                $amt = $this->getMonthlyBySubcategoryGroup($item[3], $m);
-                $sheet->setCellValue($col . $row, $amt ?: '-');
-                $rowTotal += $amt;
-                $col++;
-            }
-            $sheet->setCellValue($col . $row, $rowTotal ?: '-');
-            $grandExpense += $rowTotal;
-            $this->styleRow($sheet, 'A' . $row . ':' . $col . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-            $this->setCurrency($sheet, 'D' . $row . ':' . $col . $row);
-            $row++;
-        }
-
-        // Total Expenditure
-        $sheet->setCellValue('B' . $row, 'TOTAL EXPENDITURE');
-        $col = 'D';
-        $totalExp = 0;
-        foreach (range(1, 12) as $m) {
-            $amt = $this->getAllExpense($m);
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $totalExp += $amt;
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, $totalExp ?: '-');
-        $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-        $this->setCurrency($sheet, 'D' . $row . ':' . $col . $row);
-        $row += 2;
-
-        // ── SECTION C — BALANCE ──
-        $sheet->setCellValue('A' . $row, 'C');
-        $sheet->setCellValue('B' . $row, 'INFLOWS — OUTFLOWS = BALANCE');
-        $col = 'D';
-        foreach (range(1, 12) as $m) {
-            $bal = $this->getAllIncome($m) - $this->getAllExpense($m);
-            $sheet->setCellValue($col . $row, $bal ?: '-');
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, ($grandIncome - $totalExp) ?: '-');
-        $sheet->getStyle('A' . $row . ':' . $col . $row)->applyFromArray([
-            'font'    => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill'    => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1a3c5e']],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_MEDIUM]],
-        ]);
-        $this->setCurrency($sheet, 'D' . $row . ':' . $col . $row);
+        $this->writeBalance($sheet, $row, 'INFLOWS — OUTFLOWS = BALANCE', 'D', '1a3c5e');
 
         $this->setColWidths($sheet, 30);
+    }
+
+    // ── NOTES ─────────────────────────────────────────────
+
+    /**
+     * One note sheet: a section per row, listing its accounts, with a subtotal; then an
+     * Unclassified section listing the accounts (or "no account") the rest was posted to.
+     */
+    private function writeNotes($sheet, int $row, array $block, string $color, string $fill): void
+    {
+        $sections = $block['rows'];
+        $sections[] = $block['unclassified'] + ['title' => 'Unclassified — not on any row above'];
+
+        foreach ($sections as $section) {
+            $unclassified = $section['label'] === 'Unclassified';
+            $this->sectionHeader($sheet, $row, $unclassified ? $section['title'] : $section['ref'] . ' — ' . $section['label'], $color, $fill, 'N');
+            $row++;
+
+            foreach ($section['accounts'] as $account) {
+                $sheet->setCellValue('A' . $row, $account['code']);
+                $sheet->setCellValue('B' . $row, $account['name'] . (isset($account['kind']) && $account['code'] !== '' ? ' (' . $account['kind'] . ')' : ''));
+                $last = $this->writeFigures($sheet, $row, 'C', $account['months'], $account['total']);
+                $this->styleRow($sheet, 'A' . $row . ':' . $last . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
+                $this->setCurrency($sheet, 'C' . $row . ':' . $last . $row);
+                $row++;
+            }
+            if (! $section['accounts']) {
+                $sheet->setCellValue('B' . $row, 'None');
+                $row++;
+            }
+
+            $sheet->setCellValue('B' . $row, 'SUBTOTAL — ' . ($unclassified ? 'Unclassified' : $section['ref']));
+            $last = $this->writeFigures($sheet, $row, 'C', $section['months'], $section['total']);
+            $this->styleTotalRow($sheet, 'A' . $row . ':' . $last . $row);
+            $this->setCurrency($sheet, 'C' . $row . ':' . $last . $row);
+            $row += 2;
+        }
     }
 
     // ── SHEET 2 — INCOME NOTE ─────────────────────────────
@@ -342,7 +308,7 @@ class FinanceExport
     {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('INCOME NOTE');
-        $months = $this->months();
+        $block = $this->figures['income'];
 
         $sheet->mergeCells('A1:N1');
         $sheet->setCellValue('A1', 'INCOME NOTES — YEAR ' . $this->year);
@@ -354,142 +320,16 @@ class FinanceExport
 
         $sheet->setCellValue('A2', 'REF');
         $sheet->setCellValue('B2', 'NOTES');
-        $col = 'C';
-        foreach ($months as $m) {
-            $sheet->setCellValue($col . '2', strtoupper($m));
-            $col++;
-        }
-        $sheet->setCellValue($col . '2', 'TOTAL');
-        $this->styleHeader($sheet, 'A2:' . $col . '2', '15803d');
+        $last = $this->monthHeaders($sheet, 2, 'C');
+        $this->styleHeader($sheet, 'A2:' . $last . '2', '15803d');
 
-        $row = 3;
+        // Overall total
+        $sheet->setCellValue('B3', 'OVERALL TOTAL');
+        $last = $this->writeFigures($sheet, 3, 'C', $block['months'], $block['total']);
+        $this->styleTotalRow($sheet, 'A3:' . $last . '3');
+        $this->setCurrency($sheet, 'C3:' . $last . '3');
 
-        // Overall Total
-        $sheet->setCellValue('B' . $row, 'OVERALL TOTAL');
-        $col     = 'C';
-        $overall = 0;
-        foreach (range(1, 12) as $m) {
-            $amt = $this->getAllIncome($m);
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $overall += $amt;
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, $overall ?: '-');
-        $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-        $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-        $row += 2;
-
-        $sections = [
-            'A1' => [
-                'title' => 'A1 — General Offering',
-                'type'  => 'Offering',
-                'items' => [
-                    ['i',   'Executive (English) Service', 'Executive (English) Service'],
-                    ['ii',  'Divine (Twi) Service',        'Divine (Twi) Service'],
-                    ['iii', 'Joint Service',               'Joint Service'],
-                    ['iv',  'Bible Studies - Tuesday',     'Bible Studies - Tuesday'],
-                    ['v',   'Miracle Service - Friday',    'Miracle Service - Friday'],
-                    ['vi',  'Fundraisings',                'Fundraisings'],
-                ],
-            ],
-            'A2' => [
-                'title' => 'A2 — Tithe',
-                'type'  => 'Tithe',
-                'items' => [['', 'Tithe', null]],
-            ],
-            'A3' => [
-                'title' => 'A3 — Harvest Proceeds',
-                'type'  => 'First Fruit',
-                'items' => [['', 'Harvest Proceeds', null]],
-            ],
-            'A4' => [
-                'title' => 'A4 — Department Fund (Ministry)',
-                'type'  => 'Donation',
-                'items' => [
-                    ['i',    'Men Ministry',            'Men Ministry'],
-                    ['ii',   'Women Ministry',          'Women Ministry'],
-                    ['iv',   'Children Ministry',       'Children Ministry'],
-                    ['v',    'Sunday School',           'Sunday School'],
-                    ['vi',   'Funeral Dept.',           'Funeral Dept.'],
-                    ['vii',  'Christ Ambassador (CA)', 'Christ Ambassador (CA)'],
-                    ['viii', 'Welfare Dept.',          'Welfare Dept.'],
-                    ['ix',   'Prayer Mtg (Wednesday)', 'Prayer Mtg (Wednesday)'],
-                ],
-            ],
-            'A5' => [
-                'title' => 'A5 — Project Offering',
-                'type'  => 'Pledge',
-                'items' => [['', 'Project Offering', null]],
-            ],
-            'A6' => [
-                'title' => 'A6 — Seed Sowing',
-                'type'  => 'Seed',
-                'items' => [['', 'Seed Sowing', null]],
-            ],
-            'A7' => [
-                'title' => 'A7 — Other Income',
-                'type'  => 'Other',
-                'items' => [
-                    ['i',    'Dist/Reg/Gen. Council',      'Dist/Reg/Gen. Council'],
-                    ['ii',   'Fund Raising',               'Fund Raising'],
-                    ['iii',  'Child Dedication',           'Child Dedication'],
-                    ['iv',   'All Night',                  'All Night'],
-                    ['v',    'Satellite Churches',         'Satellite Churches'],
-                    ['vi',   'Revival/Retreat/Seminars',   'Revival/Retreat/Seminars'],
-                    ['vii',  'Scholarship Fund',           'Scholarship Fund'],
-                    ['viii', 'Book Sales (Sunday School)', 'Book Sales (Sunday School)'],
-                    ['ix',   'Missions',                   'Missions'],
-                    ['x',    'Joy Fellowship',             'Joy Fellowship'],
-                    ['xi',   'Interest Received',          'Interest Received'],
-                ],
-            ],
-        ];
-
-        foreach ($sections as $ref => $section) {
-            $sheet->mergeCells('A' . $row . ':N' . $row);
-            $sheet->setCellValue('A' . $row, $section['title']);
-            $sheet->getStyle('A' . $row)->applyFromArray([
-                'font' => ['bold' => true, 'color' => ['rgb' => '15803d']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'dcfce7']],
-            ]);
-            $row++;
-
-            $subtotals = array_fill(1, 12, 0);
-            $secTotal  = 0;
-
-            foreach ($section['items'] as $item) {
-                $sheet->setCellValue('A' . $row, $item[0]);
-                $sheet->setCellValue('B' . $row, $item[1]);
-                $col   = 'C';
-                $total = 0;
-                foreach (range(1, 12) as $m) {
-                    $amt = $item[2] === null
-                        ? $this->getMonthlyAmount($section['type'], $m)
-                        : $this->getMonthlyBySubcategory($item[2], $m);
-                    $sheet->setCellValue($col . $row, $amt ?: '-');
-                    $total += $amt;
-                    $subtotals[$m] += $amt;
-                    $col++;
-                }
-                $sheet->setCellValue($col . $row, $total ?: '-');
-                $secTotal += $total;
-                $this->styleRow($sheet, 'A' . $row . ':' . $col . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-                $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-                $row++;
-            }
-
-            $sheet->setCellValue('B' . $row, 'SUBTOTAL — ' . $ref);
-            $col = 'C';
-            foreach (range(1, 12) as $m) {
-                $sheet->setCellValue($col . $row, $subtotals[$m] ?: '-');
-                $col++;
-            }
-            $sheet->setCellValue($col . $row, $secTotal ?: '-');
-            $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-            $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-            $row += 2;
-        }
-
+        $this->writeNotes($sheet, 5, $block, '15803d', 'dcfce7');
         $this->setColWidths($sheet);
     }
 
@@ -499,7 +339,7 @@ class FinanceExport
     {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('EXPENDITURE NOTE');
-        $months = $this->months();
+        $block = $this->figures['expense'];
 
         $sheet->mergeCells('A1:N1');
         $sheet->setCellValue('A1', 'EXPENDITURE NOTES — YEAR ' . $this->year);
@@ -511,101 +351,16 @@ class FinanceExport
 
         $sheet->setCellValue('A2', 'REF');
         $sheet->setCellValue('B2', 'NOTES');
-        $col = 'C';
-        foreach ($months as $m) {
-            $sheet->setCellValue($col . '2', strtoupper($m));
-            $col++;
-        }
-        $sheet->setCellValue($col . '2', 'TOTAL');
-        $this->styleHeader($sheet, 'A2:' . $col . '2', 'b91c1c');
+        $last = $this->monthHeaders($sheet, 2, 'C');
+        $this->styleHeader($sheet, 'A2:' . $last . '2', 'b91c1c');
 
-        $row = 3;
+        // Overall total
+        $sheet->setCellValue('B3', 'OVERALL TOTAL');
+        $last = $this->writeFigures($sheet, 3, 'C', $block['months'], $block['total']);
+        $this->styleTotalRow($sheet, 'A3:' . $last . '3');
+        $this->setCurrency($sheet, 'C3:' . $last . '3');
 
-        $sections = [
-            'B1' => [
-                'title' => 'B1 — Department Expenses',
-                'items' => [
-                    ['i',   'Funeral Dept',        'Funeral Dept'],
-                    ['ii',  'Transport (Bus)',      'Transport (Bus)'],
-                    ['iii', 'Wednesday Prayer',     'Wednesday Prayer'],
-                    ['iv',  'Welfare',              'Welfare'],
-                    ['v',   'Women Ministry',       'Women Ministry'],
-                    ['vi',  'Scholarship & Needy',  'Scholarship & Needy'],
-                ],
-            ],
-            'B2' => [
-                'title' => 'B2 — Administration Expenses',
-                'items' => [
-                    ['i',   'General Expense',                   'General Expense'],
-                    ['ii',  "Rt. Pastor's Pension Payments",     "Rt. Pastor's Pension Payments"],
-                    ['iii', 'Salaries & Staff Allowance',        'Salaries & Staff Allowance'],
-                    ['iv',  'SSNIT/2nd Tier/PAYE',               'SSNIT/2nd Tier/PAYE'],
-                    ['v',   'Travel & Transport',                'Travel & Transport'],
-                ],
-            ],
-            'B3' => [
-                'title' => 'B3 — Other Expenses',
-                'items' => [
-                    ['i',    'Cleaning & Sanitation',      'Cleaning & Sanitation'],
-                    ['ii',   'Gen. Coun/Tithe on Tithe',   'Gen. Coun/Tithe on Tithe'],
-                    ['iii',  'Donation (Expense)',          'Donation (Expense)'],
-                    ['iv',   'Internet & Comm Cost',        'Internet & Comm Cost'],
-                    ['v',    'Medicals',                    'Medicals'],
-                    ['vi',   'Refreshments',                'Refreshments'],
-                    ['vii',  'Repairs & Maintenance',       'Repairs & Maintenance'],
-                    ['viii', 'Retreat/Revival/Seminar',     'Retreat/Revival/Seminar'],
-                    ['ix',   'Printing & Stationery',       'Printing & Stationery'],
-                    ['x',    'Utility Bills',               'Utility Bills'],
-                    ['xi',   'School Fees',                 'School Fees'],
-                    ['xii',  'Security & Police on Duty',   'Security & Police on Duty'],
-                    ['xiii', 'Satellite Church',            'Satellite Church'],
-                ],
-            ],
-        ];
-
-        foreach ($sections as $ref => $section) {
-            $sheet->mergeCells('A' . $row . ':N' . $row);
-            $sheet->setCellValue('A' . $row, $section['title']);
-            $sheet->getStyle('A' . $row)->applyFromArray([
-                'font' => ['bold' => true, 'color' => ['rgb' => 'b91c1c']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'fee2e2']],
-            ]);
-            $row++;
-
-            $subtotals = array_fill(1, 12, 0);
-            $secTotal  = 0;
-
-            foreach ($section['items'] as $item) {
-                $sheet->setCellValue('A' . $row, $item[0]);
-                $sheet->setCellValue('B' . $row, $item[1]);
-                $col   = 'C';
-                $total = 0;
-                foreach (range(1, 12) as $m) {
-                    $amt = $this->getMonthlyBySubcategory($item[2], $m);
-                    $sheet->setCellValue($col . $row, $amt ?: '-');
-                    $total += $amt;
-                    $subtotals[$m] += $amt;
-                    $col++;
-                }
-                $sheet->setCellValue($col . $row, $total ?: '-');
-                $secTotal += $total;
-                $this->styleRow($sheet, 'A' . $row . ':' . $col . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-                $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-                $row++;
-            }
-
-            $sheet->setCellValue('B' . $row, 'SUBTOTAL — ' . $ref);
-            $col = 'C';
-            foreach (range(1, 12) as $m) {
-                $sheet->setCellValue($col . $row, $subtotals[$m] ?: '-');
-                $col++;
-            }
-            $sheet->setCellValue($col . $row, $secTotal ?: '-');
-            $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-            $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-            $row += 2;
-        }
-
+        $this->writeNotes($sheet, 5, $block, 'b91c1c', 'fee2e2');
         $this->setColWidths($sheet);
     }
 
@@ -615,7 +370,6 @@ class FinanceExport
     {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('ACTUALS');
-        $months = $this->months();
 
         $sheet->mergeCells('A1:N1');
         $sheet->setCellValue('A1', 'ACTUALS — YEAR ' . $this->year);
@@ -627,127 +381,16 @@ class FinanceExport
 
         $sheet->setCellValue('A2', '#');
         $sheet->setCellValue('B2', 'PARTICULARS');
-        $col = 'C';
-        foreach ($months as $m) {
-            $sheet->setCellValue($col . '2', strtoupper($m));
-            $col++;
-        }
-        $sheet->setCellValue($col . '2', 'TOTAL');
-        $this->styleHeader($sheet, 'A2:' . $col . '2', '7c3aed');
+        $last = $this->monthHeaders($sheet, 2, 'C');
+        $this->styleHeader($sheet, 'A2:' . $last . '2', '7c3aed');
 
-        $row = 3;
+        $this->sectionHeader($sheet, 3, 'A   INCOME — INFLOWS', '15803d', 'dcfce7', 'N');
+        [$row] = $this->writeRows($sheet, 4, $this->figures['income'], 'TOTAL INCOME', 'C', false);
 
-        // Section A
-        $sheet->mergeCells('A' . $row . ':N' . $row);
-        $sheet->setCellValue('A' . $row, 'A   INCOME — INFLOWS');
-        $sheet->getStyle('A' . $row)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => '15803d']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'dcfce7']],
-        ]);
-        $row++;
+        $this->sectionHeader($sheet, $row, 'B   EXPENDITURE — OUTFLOWS', 'b91c1c', 'fee2e2', 'N');
+        [$row] = $this->writeRows($sheet, $row + 1, $this->figures['expense'], 'TOTAL EXPENDITURE', 'C', false);
 
-        $incomeRows = [
-            ['1', 'General Offertory', 'Offering'],
-            ['2', 'Tithe',             'Tithe'],
-            ['3', 'Seed Sowing',       'Seed'],
-            ['4', 'Others',            'Other'],
-        ];
-
-        foreach ($incomeRows as $item) {
-            $sheet->setCellValue('A' . $row, $item[0]);
-            $sheet->setCellValue('B' . $row, $item[1]);
-            $col   = 'C';
-            $total = 0;
-            foreach (range(1, 12) as $m) {
-                $amt = $this->getMonthlyAmount($item[2], $m);
-                $sheet->setCellValue($col . $row, $amt ?: '-');
-                $total += $amt;
-                $col++;
-            }
-            $sheet->setCellValue($col . $row, $total ?: '-');
-            $this->styleRow($sheet, 'A' . $row . ':' . $col . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-            $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-            $row++;
-        }
-
-        // Total Income
-        $sheet->setCellValue('B' . $row, 'TOTAL INCOME');
-        $col         = 'C';
-        $grandIncome = 0;
-        foreach (range(1, 12) as $m) {
-            $amt = $this->getAllIncome($m);
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $grandIncome += $amt;
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, $grandIncome ?: '-');
-        $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-        $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-        $row += 2;
-
-        // Section B
-        $sheet->mergeCells('A' . $row . ':N' . $row);
-        $sheet->setCellValue('A' . $row, 'B   EXPENDITURE — OUTFLOWS');
-        $sheet->getStyle('A' . $row)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'b91c1c']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'fee2e2']],
-        ]);
-        $row++;
-
-        $expRows = [
-            ['1', 'Department Expenses', $this->b1Subcats],
-            ['2', 'Administration',      $this->b2Subcats],
-            ['3', 'Other Expenses',      $this->b3Subcats],
-        ];
-
-        foreach ($expRows as $item) {
-            $sheet->setCellValue('A' . $row, $item[0]);
-            $sheet->setCellValue('B' . $row, $item[1]);
-            $col      = 'C';
-            $rowTotal = 0;
-            foreach (range(1, 12) as $m) {
-                $amt = $this->getMonthlyBySubcategoryGroup($item[2], $m);
-                $sheet->setCellValue($col . $row, $amt ?: '-');
-                $rowTotal += $amt;
-                $col++;
-            }
-            $sheet->setCellValue($col . $row, $rowTotal ?: '-');
-            $this->styleRow($sheet, 'A' . $row . ':' . $col . $row, $row % 2 === 0 ? 'f8fafc' : 'FFFFFF');
-            $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-            $row++;
-        }
-
-        // Total Expenditure
-        $sheet->setCellValue('B' . $row, 'TOTAL EXPENDITURE');
-        $col          = 'C';
-        $grandExpense = 0;
-        foreach (range(1, 12) as $m) {
-            $amt = $this->getAllExpense($m);
-            $sheet->setCellValue($col . $row, $amt ?: '-');
-            $grandExpense += $amt;
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, $grandExpense ?: '-');
-        $this->styleTotalRow($sheet, 'A' . $row . ':' . $col . $row);
-        $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
-        $row += 2;
-
-        // Balance
-        $sheet->setCellValue('A' . $row, 'C');
-        $sheet->setCellValue('B' . $row, 'BALANCE (Income - Expenditure)');
-        $col = 'C';
-        foreach (range(1, 12) as $m) {
-            $bal = $this->getAllIncome($m) - $this->getAllExpense($m);
-            $sheet->setCellValue($col . $row, $bal ?: '-');
-            $col++;
-        }
-        $sheet->setCellValue($col . $row, ($grandIncome - $grandExpense) ?: '-');
-        $sheet->getStyle('A' . $row . ':' . $col . $row)->applyFromArray([
-            'font'    => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill'    => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '7c3aed']],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_MEDIUM]],
-        ]);
-        $this->setCurrency($sheet, 'C' . $row . ':' . $col . $row);
+        $this->writeBalance($sheet, $row, 'BALANCE (Income - Expenditure)', 'C', '7c3aed');
 
         $this->setColWidths($sheet);
     }

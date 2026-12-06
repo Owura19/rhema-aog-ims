@@ -226,6 +226,32 @@ return [
         ['key' => 'interest', 'label' => 'Interest', 'codes' => ['4711']],
     ],
 
+    /*
+     * The Excel finance export (FinanceExport): its income and expenditure rows, each made of
+     * the accounts it lists. A code that heads a group (4100, 4400, 4700, 5100...) takes in the
+     * accounts under it, and money posted to the group itself. `line` borrows the accounts of
+     * the weekly receipts line of that key, so the two reports agree on them (the weekly
+     * "Harvest & Project" line holds two of the export's rows, so those two list their codes).
+     * A row takes an account once, the first row in this order that lists it; money on any
+     * other account, or on none, is shown on the export's "Unclassified" row.
+     */
+    'excel' => [
+        'income' => [
+            ['ref' => 'A1', 'label' => 'General Offering',      'codes' => ['4100']],
+            ['ref' => 'A2', 'label' => 'Tithe',                 'line' => 'tithes'],
+            ['ref' => 'A3', 'label' => 'Harvest Proceeds',      'codes' => ['4300']],
+            ['ref' => 'A4', 'label' => 'Departmental Proceeds', 'codes' => ['4400']],
+            ['ref' => 'A5', 'label' => 'Project Offering',      'codes' => ['4500']],
+            ['ref' => 'A6', 'label' => 'Seed Sowing',           'line' => 'seed_sowing'],
+            ['ref' => 'A7', 'label' => 'Others',                'codes' => ['4700']],
+        ],
+        'expense' => [
+            ['ref' => 'B1', 'label' => 'Department Expenses', 'codes' => ['5100']],
+            ['ref' => 'B2', 'label' => 'Administration',      'codes' => ['5200']],
+            ['ref' => 'B3', 'label' => 'Other Expenses',      'codes' => ['5300']],
+        ],
+    ],
+
     'payments' => [
         ['key' => 'revival', 'label' => 'Revival', 'codes' => ['5308']],
         ['key' => 'repairs', 'label' => 'Repairs & Maintenance', 'codes' => ['5307']],

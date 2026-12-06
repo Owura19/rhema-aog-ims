@@ -734,9 +734,10 @@ class FinanceController extends Controller
 
     public function exportExcel(Request $request)
     {
-        $year   = $request->get('year', now()->year);
-        $export = new FinanceExport($year);
-        $export->download();
+        // A year that is not a number (or an absurd one) is the current year.
+        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]);
+
+        return (new FinanceExport($year === false ? now()->year : $year))->download();
     }
 
     public function receiptView(Transaction $transaction)
