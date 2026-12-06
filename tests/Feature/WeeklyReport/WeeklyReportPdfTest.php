@@ -181,7 +181,7 @@ class WeeklyReportPdfTest extends TestCase
 
     public static function allowedRoles(): array
     {
-        return ['Super Admin' => ['Super Admin'], 'Finance Officer' => ['Finance Officer'], 'Pastor' => ['Pastor']];
+        return ['Super Admin' => ['Super Admin'], 'Finance Officer' => ['Finance Officer'], 'Pastor' => ['Pastor'], 'Office Staff' => ['Office Staff']];
     }
 
     #[DataProvider('allowedRoles')]
@@ -199,7 +199,7 @@ class WeeklyReportPdfTest extends TestCase
 
     public function test_every_other_role_is_forbidden_and_guests_log_in(): void
     {
-        foreach (Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor'])->pluck('name') as $role) {
+        foreach (Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor', 'Office Staff'])->pluck('name') as $role) {
             $this->download(role: $role)->assertForbidden();
         }
         auth()->logout();

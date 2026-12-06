@@ -220,6 +220,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'manage announcements',
             'record day-born offering',
             'view day-born offering',
+            'view weekly report',   // production: migration 2026_12_06_100000_grant_weekly_report_to_office_staff
         ]);
 
         // Pledge Officer

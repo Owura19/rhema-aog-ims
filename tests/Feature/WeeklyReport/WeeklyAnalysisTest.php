@@ -555,10 +555,11 @@ class WeeklyAnalysisTest extends TestCase
 
     public function test_c_access_is_unchanged(): void
     {
-        foreach (['Super Admin', 'Finance Officer', 'Pastor'] as $role) {
+        foreach (['Super Admin', 'Finance Officer', 'Pastor', 'Office Staff'] as $role) {
             $this->actingAs($this->user($role))->get(route('finance.weekly-report', self::JUNE_21))->assertOk()->assertSee('JUNE 2026 ANALYSIS');
+            $this->actingAs($this->user($role))->get(route('finance.weekly-report.pdf', self::JUNE_21))->assertOk();
         }
-        foreach (Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor'])->pluck('name') as $role) {
+        foreach (Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor', 'Office Staff'])->pluck('name') as $role) {
             $user = $this->user($role);
             $this->actingAs($user)->get(route('finance.weekly-report', self::JUNE_21))->assertForbidden();
             $this->actingAs($user)->get(route('finance.weekly-report.pdf', self::JUNE_21))->assertForbidden();

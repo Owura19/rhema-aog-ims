@@ -44,7 +44,7 @@ class RoutePermissionsTest extends TestCase
         ],
         self::OFFICE_STAFF => [
             'create finance', 'create members', 'edit members',
-            'view attendance', 'view cell groups', 'view finance', 'view members',
+            'view attendance', 'view cell groups', 'view finance', 'view members', 'view weekly report',
         ],
         self::PLEDGE_OFFICER => [
             'manage pledges', 'view members', 'view pledges',
@@ -102,9 +102,9 @@ class RoutePermissionsTest extends TestCase
         'loans.adjust'      => ['POST', ['loan'], [self::SUPER_ADMIN]],
         'loans.recalculate' => ['POST', ['loan'], [self::SUPER_ADMIN]],
 
-        // Weekly report — 'view weekly report' (not Office Staff, although they see other finance pages)
-        'finance.weekly-report' => ['GET', [], [self::SUPER_ADMIN]],
-        'finance.weekly-report.pdf' => ['GET', [], [self::SUPER_ADMIN]],
+        // Weekly report — 'view weekly report' (Office Staff included; Pledge Officer and Member are not)
+        'finance.weekly-report' => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'finance.weekly-report.pdf' => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
 
         // Opening balances — Super Admin only (role middleware)
         'finance.opening-balances'        => ['GET', [], [self::SUPER_ADMIN]],

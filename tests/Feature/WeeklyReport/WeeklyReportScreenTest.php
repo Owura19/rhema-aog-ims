@@ -83,7 +83,7 @@ class WeeklyReportScreenTest extends TestCase
 
     public static function allowedRoles(): array
     {
-        return ['Super Admin' => ['Super Admin'], 'Finance Officer' => ['Finance Officer'], 'Pastor' => ['Pastor']];
+        return ['Super Admin' => ['Super Admin'], 'Finance Officer' => ['Finance Officer'], 'Pastor' => ['Pastor'], 'Office Staff' => ['Office Staff']];
     }
 
     #[DataProvider('allowedRoles')]
@@ -95,11 +95,13 @@ class WeeklyReportScreenTest extends TestCase
 
     public function test_every_other_role_is_forbidden(): void
     {
-        $others = \Spatie\Permission\Models\Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor'])->pluck('name');
-        $this->assertContains('Office Staff', $others);
+        $others = \Spatie\Permission\Models\Role::whereNotIn('name', ['Super Admin', 'Finance Officer', 'Pastor', 'Office Staff'])->pluck('name');
+        $this->assertContains('Pledge Officer', $others);
 
         foreach ($others as $role) {
             $this->open(role: $role)->assertForbidden();
+            $this->actingAs($this->userWith($role))->get(route('finance.weekly-report.pdf', self::WEEK))->assertForbidden();
+            $this->actingAs($this->userWith($role))->get(route('finance.reports-hub'))->assertDontSee(route('finance.weekly-report'));
         }
         $this->actingAs(User::factory()->create())->get(route('finance.weekly-report'))->assertForbidden();
     }
@@ -109,10 +111,25 @@ class WeeklyReportScreenTest extends TestCase
         $this->get(route('finance.weekly-report'))->assertRedirect(route('login'));
     }
 
-    public function test_office_staff_do_not_see_the_card_on_the_reports_page(): void
+    public function test_office_staff_see_the_weekly_card_but_not_opening_balances(): void
     {
-        $this->actingAs($this->userWith('Office Staff'))->get(route('finance.reports-hub'))
-            ->assertOk()->assertDontSee(route('finance.weekly-report'));
+        $user = $this->userWith('Office Staff');
+
+        $this->actingAs($user)->get(route('finance.reports-hub'))
+            ->assertOk()->assertSee(route('finance.weekly-report'))->assertDontSee(route('finance.opening-balances'));
+        $this->actingAs($user)->get(route('finance.weekly-report.pdf', self::WEEK))->assertOk();
+        $this->actingAs($user)->get(route('finance.opening-balances'))->assertForbidden();
+        $this->actingAs($user)->put(route('finance.opening-balances.update'), [])->assertForbidden();
+    }
+
+    public function test_office_staff_still_cannot_edit_or_delete_finance(): void
+    {
+        $staff = \Spatie\Permission\Models\Role::findByName('Office Staff', 'web');
+
+        foreach (['edit finance', 'delete finance', 'edit vouchers', 'view reports'] as $permission) {
+            $this->assertFalse($staff->hasPermissionTo($permission), $permission);
+        }
+        $this->assertFalse($staff->hasPermissionTo('manage settings'));
     }
 
     public function test_it_shows_the_lines_and_totals_of_the_week(): void

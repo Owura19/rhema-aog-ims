@@ -53,7 +53,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         ],
         'Office Staff' => [
             'create finance', 'create members', 'edit members', 'manage announcements', 'manage devotions', 'manage sermons', 'view attendance',
-            'record day-born offering', 'view cell groups', 'view day-born offering', 'view devotions', 'view finance', 'view members', 'view sermons',
+            'record day-born offering', 'view cell groups', 'view day-born offering', 'view devotions', 'view finance', 'view members', 'view sermons', 'view weekly report',
         ],
         'Pledge Officer' => ['manage pledges', 'view members', 'view pledges'],
         'Devotion Translator' => ['review translations', 'view devotions'],
