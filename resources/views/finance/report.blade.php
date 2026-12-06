@@ -8,10 +8,17 @@
     <div>
         <h2 style="font-size:20px; font-weight:700; color:#1e293b;">Finance Report</h2>
         <div style="font-size:13px; color:#64748b;">
-            {{ $month ? \Carbon\Carbon::create()->month((int) $month)->format('F') . ' ' . $year : 'Full Year ' . $year }}
+            @if($ranged)
+                {{ $rangeLabel ?? 'Date range' }}
+            @else
+                {{ $month ? \Carbon\Carbon::create()->month((int) $month)->format('F') . ' ' . $year : 'Full Year ' . $year }}
+            @endif
         </div>
     </div>
     <div class="toolbar">
+        @if($ranged)
+            <span style="font-size:12px; color:#64748b; max-width:220px;">The Excel export is for the whole year ({{ $year }}), not the date range.</span>
+        @endif
         <a href="{{ route('finance.export', ['year' => $year]) }}" class="btn-primary" style="background:#16a34a;">
             <i class="fas fa-file-excel"></i> Export Excel
         </a>
@@ -21,7 +28,7 @@
     </div>
 </div>
 
-<!-- Year/Month Filter -->
+<!-- Year/Month and date range filter -->
 <div class="card" style="margin-bottom:24px;">
     <div class="card-body" style="padding:16px 24px;">
         <form method="GET" action="{{ route('finance.report') }}" class="filter-bar" style="align-items:center;">
@@ -40,8 +47,22 @@
                     </option>
                 @endfor
             </select>
+            <span style="color:#94a3b8; font-size:13px;">or range:</span>
+            <label class="form-label" style="margin:0;">From:</label>
+            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="width:auto;">
+            <label class="form-label" style="margin:0;">To:</label>
+            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="width:auto;">
             <button type="submit" class="btn-primary"><i class="fas fa-filter"></i> Filter</button>
+            @if($ranged)
+                <a href="{{ route('finance.report', ['year' => $year]) }}" style="color:#64748b; font-size:13px;">Clear</a>
+            @endif
         </form>
+        @if($ranged)
+            <div style="margin-top:8px; font-size:12px; color:#64748b;">A date range replaces Year and Month.</div>
+        @endif
+        @if($rangeError)
+            <div class="alert alert-danger" style="margin:12px 0 0;">{{ $rangeError }}</div>
+        @endif
     </div>
 </div>
 
@@ -135,30 +156,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php
-                        $monthlyGrouped = $monthly->groupBy('month');
-                        $hasData = false;
-                    @endphp
-                    @for($m = 1; $m <= 12; $m++)
-                        @php
-                            $monthData = $monthlyGrouped->get($m, collect());
-                            $inc = $monthData->where('category', 'Income')->sum('total');
-                            $exp = $monthData->where('category', 'Expense')->sum('total');
-                            $net = $inc - $exp;
-                        @endphp
-                        @if($inc > 0 || $exp > 0)
-                            @php $hasData = true; @endphp
-                            <tr>
-                                <td style="font-weight:600;">{{ \Carbon\Carbon::create()->month($m)->format('F') }}</td>
-                                <td style="color:#16a34a; font-weight:600;">GHS {{ number_format($inc, 2) }}</td>
-                                <td style="color:#dc2626; font-weight:600;">GHS {{ number_format($exp, 2) }}</td>
-                                <td style="font-weight:700; color:{{ $net >= 0 ? '#16a34a' : '#dc2626' }};">
-                                    GHS {{ number_format($net, 2) }}
-                                </td>
-                            </tr>
-                        @endif
-                    @endfor
-                    @if(!$hasData)
+                    @foreach($monthRows as $row)
+                        @php $net = $row['income'] - $row['expense']; @endphp
+                        <tr>
+                            <td style="font-weight:600;">{{ $row['label'] }}</td>
+                            <td style="color:#16a34a; font-weight:600;">GHS {{ number_format($row['income'], 2) }}</td>
+                            <td style="color:#dc2626; font-weight:600;">GHS {{ number_format($row['expense'], 2) }}</td>
+                            <td style="font-weight:700; color:{{ $net >= 0 ? '#16a34a' : '#dc2626' }};">
+                                GHS {{ number_format($net, 2) }}
+                            </td>
+                        </tr>
+                    @endforeach
+                    @if(count($monthRows) === 0)
                         <tr>
                             <td colspan="4" style="text-align:center; padding:30px; color:#94a3b8;">
                                 No data for this period.

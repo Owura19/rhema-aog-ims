@@ -646,35 +646,79 @@ class FinanceController extends Controller
         $year  = $request->get('year', now()->year);
         $month = $request->get('month', null);
 
-        $query = Transaction::query();
-
-        if ($month) {
-            $query->whereYear('transaction_date', $year)
-                  ->whereMonth('transaction_date', $month);
-        } else {
-            $query->whereYear('transaction_date', $year);
+        // A date range overrides Year and Month. Unlike the Tithe Report (which needs both ends),
+        // either end may be left open. Both ends are included.
+        $dateFrom = $request->query('date_from');
+        $dateTo   = $request->query('date_to');
+        $from = $this->reportDate($dateFrom);
+        $to   = $this->reportDate($dateTo);
+        $rangeError = null;
+        if (filled($dateFrom) && ! $from) {
+            $rangeError = 'The From date is not a valid date.';
+        } elseif (filled($dateTo) && ! $to) {
+            $rangeError = 'The To date is not a valid date.';
+        } elseif ($from && $to && $from->gt($to)) {
+            $rangeError = 'The From date must not be later than the To date.';
         }
+        $ranged = $from || $to || filled($dateFrom) || filled($dateTo);
+
+        $scope = function ($q) use ($ranged, $from, $to, $year, $month) {
+            $q->where('status', 'Confirmed');
+            if ($ranged) {
+                $from && $q->whereDate('transaction_date', '>=', $from->toDateString());
+                $to && $q->whereDate('transaction_date', '<=', $to->toDateString());
+            } else {
+                $q->whereYear('transaction_date', $year);
+                $month && $q->whereMonth('transaction_date', $month);
+            }
+        };
+
+        if ($rangeError) {
+            return view('finance.report', [
+                'income' => 0, 'expense' => 0, 'balance' => 0,
+                'byType' => collect(), 'monthRows' => [], 'topGivers' => collect(),
+                'year' => $year, 'month' => $month,
+                'dateFrom' => $dateFrom, 'dateTo' => $dateTo, 'ranged' => true,
+                'rangeLabel' => null, 'rangeError' => $rangeError,
+            ]);
+        }
+
+        $query = Transaction::query()->tap($scope);
 
         $income  = (clone $query)->where('category', 'Income')->sum('amount');
         $expense = (clone $query)->where('category', 'Expense')->sum('amount');
         $balance = $income - $expense;
 
         $byType = Transaction::selectRaw('type, category, SUM(amount) as total, COUNT(*) as count')
-            ->whereYear('transaction_date', $year)
-            ->when($month, fn($q) => $q->whereMonth('transaction_date', $month))
+            ->tap($scope)
             ->groupBy('type', 'category')
             ->get();
 
-        $monthly = Transaction::selectRaw('MONTH(transaction_date) as month, category, SUM(amount) as total')
-            ->whereYear('transaction_date', $year)
-            ->groupBy('month', 'category')
-            ->orderBy('month')
+        // Monthly Breakdown: the whole year when Year/Month is used (as before); the months the range touches otherwise.
+        $monthly = Transaction::selectRaw('YEAR(transaction_date) as yr, MONTH(transaction_date) as month, category, SUM(amount) as total')
+            ->where('status', 'Confirmed')
+            ->when($ranged, function ($q) use ($from, $to) {
+                $from && $q->whereDate('transaction_date', '>=', $from->toDateString());
+                $to && $q->whereDate('transaction_date', '<=', $to->toDateString());
+            }, fn ($q) => $q->whereYear('transaction_date', $year))
+            ->groupBy('yr', 'month', 'category')
+            ->orderBy('yr')->orderBy('month')
             ->get();
+
+        $monthRows = [];
+        foreach ($monthly->groupBy(fn ($r) => $r->yr . '-' . $r->month) as $rows) {
+            $inc = $rows->where('category', 'Income')->sum('total');
+            $exp = $rows->where('category', 'Expense')->sum('total');
+            if ($inc > 0 || $exp > 0) {
+                $first = $rows->first();
+                $label = \Carbon\Carbon::create((int) $first->yr, (int) $first->month, 1)->format($ranged ? 'F Y' : 'F');
+                $monthRows[] = ['label' => $label, 'income' => $inc, 'expense' => $exp];
+            }
+        }
 
         $topGivers = Transaction::selectRaw('member_id, SUM(amount) as total')
             ->where('category', 'Income')
-            ->whereYear('transaction_date', $year)
-            ->when($month, fn($q) => $q->whereMonth('transaction_date', $month))
+            ->tap($scope)
             ->whereNotNull('member_id')
             ->groupBy('member_id')
             ->orderByDesc('total')
@@ -682,11 +726,31 @@ class FinanceController extends Controller
             ->with('member')
             ->get();
 
+        $rangeLabel = null;
+        if ($ranged) {
+            $rangeLabel = match (true) {
+                (bool) ($from && $to) => $from->format('d M Y') . ' to ' . $to->format('d M Y'),
+                (bool) $from          => 'From ' . $from->format('d M Y'),
+                default               => 'Up to ' . $to->format('d M Y'),
+            };
+        }
+
         return view('finance.report', compact(
             'income', 'expense', 'balance',
-            'byType', 'monthly', 'topGivers',
-            'year', 'month'
+            'byType', 'monthRows', 'topGivers',
+            'year', 'month', 'dateFrom', 'dateTo', 'ranged', 'rangeLabel', 'rangeError'
         ));
+    }
+
+    /** A Y-m-d date from a query value, or null when empty or not a real date. */
+    private function reportDate(mixed $value): ?\Carbon\Carbon
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        $date = \Carbon\Carbon::createFromFormat('Y-m-d', $value);
+
+        return $date && $date->format('Y-m-d') === $value ? $date->startOfDay() : null;
     }
 
     public function titheReport(Request $request)
