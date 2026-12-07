@@ -64,87 +64,84 @@ class PledgeController extends Controller
 
     public function report(Request $request)
     {
-        $q = Pledge::with(['member', 'purpose'])
-            ->where('status', '!=', 'Cancelled');
-
-        if ($request->filled('status'))  $q->where('status', $request->status);
-        if ($request->filled('purpose')) $q->where('pledge_purpose_id', $request->purpose);
-        if ($request->filled('date_from')) $q->whereDate('date_pledged', '>=', $request->date_from);
-        if ($request->filled('date_to'))   $q->whereDate('date_pledged', '<=', $request->date_to);
-        if ($request->filled('harvest')) $q->where('harvest_id', $request->harvest);
-        if ($request->filled('service')) $q->where('church_service_id', $request->service);
-        if ($request->filled('year'))    $q->whereYear('date_pledged', $request->year);
-
-        $pledges = $q->get()->map(function ($p) {
-            $paid = $p->payments()->sum('amount');
-            $bal  = max(0, (float)$p->amount_pledged - (float)$paid);
-            $name = $p->member
-                ? trim($p->member->first_name . ' ' . $p->member->last_name)
-                : ($p->pledger_name ?? 'Unknown');
-            return (object) [
-                'id'       => $p->id,
-                'name'     => $name,
-                'member'   => $p->member,
-                'purpose'  => optional($p->purpose)->name ?? '—',
-                'pledged'  => (float)$p->amount_pledged,
-                'paid'     => (float)$paid,
-                'balance'  => $bal,
-                'percent'  => $p->amount_pledged > 0 ? round($paid / $p->amount_pledged * 100) : 0,
-                'status'   => $p->status,
-            ];
-        })->sortByDesc('balance')->values();
-
-        if ($request->filled('payment_status')) {
-            if ($request->payment_status === 'paid') {
-                $pledges = $pledges->where('balance', '<=', 0)->values();
-            } elseif ($request->payment_status === 'owing') {
-                $pledges = $pledges->where('balance', '>', 0)->values();
-            }
-        }
-
-        $totals = [
-            'pledged'     => $pledges->sum('pledged'),
-            'paid'        => $pledges->sum('paid'),
-            'outstanding' => $pledges->sum('balance'),
-            'count'       => $pledges->count(),
-            'fulfilled'   => $pledges->where('balance', '<=', 0)->count(),
-        ];
+        $data = $this->reportData($request, '—');
 
         $purposes = PledgePurpose::orderBy('name')->get();
         $harvests = \App\Models\Harvest::orderBy('name')->get();
         $services = \App\Models\ChurchService::forPicker($request->integer('service') ?: null)->get();   // keeps a filtered-on service listed
         $years = Pledge::selectRaw('DISTINCT YEAR(date_pledged) as y')->orderByDesc('y')->pluck('y');
-        return view('pledges.report', compact('pledges', 'totals', 'purposes', 'harvests', 'services', 'years'));
+
+        return view('pledges.report', $data + compact('purposes', 'harvests', 'services', 'years'));
     }
 
-    // ── PLEDGES REPORT PDF (all pledges, no filters) ────────────
+    // ── PLEDGES REPORT PDF (same filters as the screen) ─────────
     public function reportPdf(Request $request)
     {
-        $q = Pledge::with(['member', 'purpose'])
-            ->where('status', '!=', 'Cancelled');
+        $data = $this->reportData($request, '-');
 
-        if ($request->filled('status'))    $q->where('status', $request->status);
-        if ($request->filled('purpose'))   $q->where('pledge_purpose_id', $request->purpose);
-        if ($request->filled('date_from')) $q->whereDate('date_pledged', '>=', $request->date_from);
-        if ($request->filled('date_to'))   $q->whereDate('date_pledged', '<=', $request->date_to);
-        if ($request->filled('harvest'))   $q->where('harvest_id', $request->harvest);
-        if ($request->filled('service'))   $q->where('church_service_id', $request->service);
-        if ($request->filled('year'))      $q->whereYear('date_pledged', $request->year);
+        // No document with wrong figures: back to the screen, which says what is wrong.
+        if ($data['rangeError']) {
+            return redirect()->route('pledges.report', $request->query());
+        }
 
-        $pledges = $q->get()
-            ->map(function ($p) {
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pledges.pdf.report', $data + [
+            'churchName'  => config('app.name'),
+            'generatedAt' => now()->format('M d, Y g:i A'),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('Pledges-Report-' . now()->format('Ymd') . '.pdf');
+    }
+
+    /**
+     * The rows and totals of the Pledges Report, for the screen and the PDF.
+     *
+     * Every filter picks pledges. date_from / date_to are the day the pledge was made. paid_from /
+     * paid_to are payment days (both included, either may be open): they keep the pledges with a
+     * payment in the range and add what each received in it. Pledged, paid, balance and percent
+     * always describe the whole pledge. Soft-deleted payments never count.
+     */
+    private function reportData(Request $request, string $noPurpose): array
+    {
+        $paidFrom = $this->reportDate($request->query('paid_from'));
+        $paidTo   = $this->reportDate($request->query('paid_to'));
+        $byPayment = filled($request->query('paid_from')) || filled($request->query('paid_to'));
+
+        $rangeError = null;
+        if (filled($request->query('paid_from')) && ! $paidFrom) {
+            $rangeError = 'The Paid from date is not a valid date.';
+        } elseif (filled($request->query('paid_to')) && ! $paidTo) {
+            $rangeError = 'The Paid to date is not a valid date.';
+        } elseif ($paidFrom && $paidTo && $paidFrom->gt($paidTo)) {
+            $rangeError = 'The Paid from date must not be later than the Paid to date.';
+        }
+
+        $rangeNote = null;
+        if ($byPayment && ! $rangeError) {
+            $rangeNote = 'Payments received ' . match (true) {
+                (bool) ($paidFrom && $paidTo) => $paidFrom->format('d M Y') . ' to ' . $paidTo->format('d M Y'),
+                (bool) $paidFrom              => 'from ' . $paidFrom->format('d M Y'),
+                default                       => 'up to ' . $paidTo->format('d M Y'),
+            };
+        }
+
+        $pledges = $rangeError ? collect() : $this->reportQuery($request, $byPayment, $paidFrom, $paidTo)->get()
+            ->map(function ($p) use ($noPurpose, $byPayment) {
                 $paid = $p->payments()->sum('amount');
                 $bal  = max(0, (float)$p->amount_pledged - (float)$paid);
                 $name = $p->member
                     ? trim($p->member->first_name . ' ' . $p->member->last_name)
                     : ($p->pledger_name ?? 'Unknown');
                 return (object) [
-                    'name'    => $name,
-                    'purpose' => optional($p->purpose)->name ?? '-',
-                    'pledged' => (float)$p->amount_pledged,
-                    'paid'    => (float)$paid,
-                    'balance' => $bal,
-                    'percent' => $p->amount_pledged > 0 ? round($paid / $p->amount_pledged * 100) : 0,
+                    'id'       => $p->id,
+                    'name'     => $name,
+                    'member'   => $p->member,
+                    'purpose'  => optional($p->purpose)->name ?? $noPurpose,
+                    'pledged'  => (float)$p->amount_pledged,
+                    'paid'     => (float)$paid,
+                    'balance'  => $bal,
+                    'percent'  => $p->amount_pledged > 0 ? round($paid / $p->amount_pledged * 100) : 0,
+                    'status'   => $p->status,
+                    'received' => $byPayment ? (float) $p->received : 0.0,
                 ];
             })->sortByDesc('balance')->values();
 
@@ -162,16 +159,46 @@ class PledgeController extends Controller
             'outstanding' => $pledges->sum('balance'),
             'count'       => $pledges->count(),
             'fulfilled'   => $pledges->where('balance', '<=', 0)->count(),
+            'received'    => $pledges->sum('received'),
         ];
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pledges.pdf.report', [
-            'pledges'     => $pledges,
-            'totals'      => $totals,
-            'churchName'  => config('app.name'),
-            'generatedAt' => now()->format('M d, Y g:i A'),
-        ])->setPaper('a4', 'portrait');
+        return compact('pledges', 'totals', 'byPayment', 'rangeNote', 'rangeError');
+    }
 
-        return $pdf->download('Pledges-Report-' . now()->format('Ymd') . '.pdf');
+    /** The pledges the report's filters pick (all combined with AND; cancelled pledges never). */
+    private function reportQuery(Request $request, bool $byPayment, ?\Carbon\Carbon $paidFrom, ?\Carbon\Carbon $paidTo)
+    {
+        $q = Pledge::with(['member', 'purpose'])
+            ->where('status', '!=', 'Cancelled');
+
+        if ($request->filled('status'))    $q->where('status', $request->status);
+        if ($request->filled('purpose'))   $q->where('pledge_purpose_id', $request->purpose);
+        if ($request->filled('date_from')) $q->whereDate('date_pledged', '>=', $request->date_from);
+        if ($request->filled('date_to'))   $q->whereDate('date_pledged', '<=', $request->date_to);
+        if ($request->filled('harvest'))   $q->where('harvest_id', $request->harvest);
+        if ($request->filled('service'))   $q->where('church_service_id', $request->service);
+        if ($request->filled('year'))      $q->whereYear('date_pledged', $request->year);
+
+        if ($byPayment) {
+            $inRange = function ($payments) use ($paidFrom, $paidTo) {
+                if ($paidFrom) $payments->whereDate('payment_date', '>=', $paidFrom->toDateString());
+                if ($paidTo)   $payments->whereDate('payment_date', '<=', $paidTo->toDateString());
+            };
+            $q->whereHas('payments', $inRange)->withSum(['payments as received' => $inRange], 'amount');
+        }
+
+        return $q;
+    }
+
+    /** A Y-m-d date from a query value, or null when empty or not a real date. */
+    private function reportDate(mixed $value): ?\Carbon\Carbon
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        $date = \Carbon\Carbon::createFromFormat('Y-m-d', $value);
+
+        return $date && $date->format('Y-m-d') === $value ? $date->startOfDay() : null;
     }
 
     // ── CREATE FORM ─────────────────────────────────────────────

@@ -32,16 +32,25 @@
         <div class="report-title">Pledges Report</div>
     </div>
     <div class="meta">Generated {{ $generatedAt }}</div>
+    @if($rangeNote)
+        <div class="meta" style="margin-top:-10px; font-weight:bold; color:#1a3c5e;">{{ $rangeNote }}</div>
+    @endif
 
     <table class="summary">
         <tr>
+            @if($byPayment)
+            <td>
+                <div class="val green">GHS {{ number_format($totals['received'], 2) }}</div>
+                <div class="lbl">Received in range</div>
+            </td>
+            @endif
             <td>
                 <div class="val">GHS {{ number_format($totals['pledged'], 2) }}</div>
                 <div class="lbl">Total Pledged</div>
             </td>
             <td>
                 <div class="val green">GHS {{ number_format($totals['paid'], 2) }}</div>
-                <div class="lbl">Total Paid</div>
+                <div class="lbl">Total Paid{{ $byPayment ? ' (all time)' : '' }}</div>
             </td>
             <td>
                 <div class="val red">GHS {{ number_format($totals['outstanding'], 2) }}</div>
@@ -60,8 +69,9 @@
                 <th style="width:24px;">#</th>
                 <th>Pledger</th>
                 <th>Purpose</th>
+                @if($byPayment)<th class="amt">Received</th>@endif
                 <th class="amt">Pledged</th>
-                <th class="amt">Paid</th>
+                <th class="amt">Paid{{ $byPayment ? ' (all time)' : '' }}</th>
                 <th class="amt">Balance</th>
                 <th class="ctr">%</th>
             </tr>
@@ -72,6 +82,7 @@
                 <td>{{ $i + 1 }}</td>
                 <td>{{ $row->name }}</td>
                 <td>{{ $row->purpose }}</td>
+                @if($byPayment)<td class="amt">{{ number_format($row->received, 2) }}</td>@endif
                 <td class="amt">{{ number_format($row->pledged, 2) }}</td>
                 <td class="amt">{{ number_format($row->paid, 2) }}</td>
                 <td class="amt">{{ number_format($row->balance, 2) }}</td>
@@ -80,6 +91,7 @@
             @endforeach
             <tr class="grand">
                 <td colspan="3">GRAND TOTAL</td>
+                @if($byPayment)<td class="amt">{{ number_format($totals['received'], 2) }}</td>@endif
                 <td class="amt">{{ number_format($totals['pledged'], 2) }}</td>
                 <td class="amt">{{ number_format($totals['paid'], 2) }}</td>
                 <td class="amt">{{ number_format($totals['outstanding'], 2) }}</td>

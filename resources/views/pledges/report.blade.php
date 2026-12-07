@@ -13,6 +13,9 @@
             <div style="font-size:13px; color:#64748b; margin-top:4px;">
                 {{ $totals['count'] }} pledges &middot; {{ $totals['fulfilled'] }} fulfilled &middot; as of {{ now()->format('M d, Y') }}
             </div>
+            @if($rangeNote)
+                <div style="font-size:13px; font-weight:700; color:#1a3c5e; margin-top:4px;">{{ $rangeNote }}</div>
+            @endif
         </div>
         <div class="toolbar">
             <a href="{{ route('pledges.report.pdf', request()->query()) }}" class="btn-primary btn-sm" style="background:#dc2626;"><i class="fas fa-file-pdf"></i> Download PDF</a>
@@ -22,12 +25,18 @@
 
     <!-- Slim summary strip -->
     <div style="display:flex; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 8px 8px; background:#f8fafc; margin-bottom:24px;">
+        @if($byPayment)
+        <div style="flex:1; padding:14px 20px; border-right:1px solid #e2e8f0;">
+            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">Received in range</div>
+            <div style="font-size:19px; font-weight:800; color:#16a34a; margin-top:2px;">GHS {{ number_format($totals['received'], 2) }}</div>
+        </div>
+        @endif
         <div style="flex:1; padding:14px 20px; border-right:1px solid #e2e8f0;">
             <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">Total Pledged</div>
             <div style="font-size:19px; font-weight:800; color:#1a3c5e; margin-top:2px;">GHS {{ number_format($totals['pledged'], 2) }}</div>
         </div>
         <div style="flex:1; padding:14px 20px; border-right:1px solid #e2e8f0;">
-            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">Total Paid</div>
+            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">Total Paid{{ $byPayment ? ' (all time)' : '' }}</div>
             <div style="font-size:19px; font-weight:800; color:#16a34a; margin-top:2px;">GHS {{ number_format($totals['paid'], 2) }}</div>
         </div>
         <div style="flex:1; padding:14px 20px; border-right:1px solid #e2e8f0;">
@@ -60,12 +69,20 @@
             </select>
         </div>
         <div>
-            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">From</label>
+            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">Pledged from</label>
             <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control" style="width:auto;">
         </div>
         <div>
-            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">To</label>
+            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">Pledged to</label>
             <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control" style="width:auto;">
+        </div>
+        <div>
+            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">Paid from</label>
+            <input type="date" name="paid_from" value="{{ is_string(request('paid_from')) ? request('paid_from') : '' }}" class="form-control" style="width:auto;">
+        </div>
+        <div>
+            <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">Paid to</label>
+            <input type="date" name="paid_to" value="{{ is_string(request('paid_to')) ? request('paid_to') : '' }}" class="form-control" style="width:auto;">
         </div>
         <div>
             <label style="font-size:12px; color:#64748b; display:block; margin-bottom:3px;">Campaign</label>
@@ -103,10 +120,14 @@
             </select>
         </div>
         <button type="submit" class="btn-outline btn-sm"><i class="fas fa-filter"></i> Filter</button>
-        @if(request()->hasAny(['purpose','status','date_from','date_to','harvest','service','year','payment_status']))
+        @if(request()->hasAny(['purpose','status','date_from','date_to','harvest','service','year','payment_status','paid_from','paid_to']))
             <a href="{{ route('pledges.report') }}" style="color:#64748b; font-size:13px; align-self:center;">Clear</a>
         @endif
     </form>
+
+    @if($rangeError)
+        <div class="alert alert-danger" style="margin-bottom:18px;">{{ $rangeError }}</div>
+    @endif
 
     <!-- Report table -->
     <div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
@@ -117,8 +138,9 @@
                     <th style="width:40px; color:#fff;">#</th>
                     <th style="color:#fff;">Pledger</th>
                     <th style="color:#fff;">Purpose</th>
+                    @if($byPayment)<th style="text-align:right; color:#fff;">Received</th>@endif
                     <th style="text-align:right; color:#fff;">Pledged</th>
-                    <th style="text-align:right; color:#fff;">Paid</th>
+                    <th style="text-align:right; color:#fff;">Paid{{ $byPayment ? ' (all time)' : '' }}</th>
                     <th style="text-align:right; color:#fff;">Balance</th>
                     <th style="text-align:center; color:#fff;">%</th>
                     <th style="text-align:center; color:#fff;">Status</th>
@@ -136,6 +158,7 @@
                         @endif
                     </td>
                     <td style="color:#64748b;">{{ $row->purpose }}</td>
+                    @if($byPayment)<td style="text-align:right; font-weight:700; color:#16a34a;">GHS {{ number_format($row->received, 2) }}</td>@endif
                     <td style="text-align:right;">GHS {{ number_format($row->pledged, 2) }}</td>
                     <td style="text-align:right; color:#16a34a;">GHS {{ number_format($row->paid, 2) }}</td>
                     <td style="text-align:right; font-weight:700; color:{{ $row->balance > 0 ? '#dc2626' : '#16a34a' }};">GHS {{ number_format($row->balance, 2) }}</td>
@@ -145,12 +168,13 @@
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:24px;">No pledges match these filters.</td></tr>
+                <tr><td colspan="{{ $byPayment ? 9 : 8 }}" style="text-align:center; color:#94a3b8; padding:24px;">No pledges match these filters.</td></tr>
                 @endforelse
             </tbody>
             <tfoot>
                 <tr style="border-top:2px solid #1a3c5e; background:#f8fafc; font-weight:800;">
                     <td colspan="3" style="color:#1a3c5e;">GRAND TOTAL</td>
+                    @if($byPayment)<td style="text-align:right; color:#16a34a;">GHS {{ number_format($totals['received'], 2) }}</td>@endif
                     <td style="text-align:right; color:#1a3c5e;">GHS {{ number_format($totals['pledged'], 2) }}</td>
                     <td style="text-align:right; color:#16a34a;">GHS {{ number_format($totals['paid'], 2) }}</td>
                     <td style="text-align:right; color:#dc2626;">GHS {{ number_format($totals['outstanding'], 2) }}</td>
