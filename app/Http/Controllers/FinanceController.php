@@ -642,18 +642,11 @@ class FinanceController extends Controller
     }
 
     /**
-     * The "Breakdown by Type" line of a transaction. A Pledge-type transaction is a Harvest when it is
-     * the payment (a pledge_payments row, not deleted) of a pledge (even a deleted one) whose purpose is a harvest one (the
-     * name holds "harvest", as PledgePurpose::isHarvest does). With no pledge payment at all it is a
-     * Harvest only when posted to account 4300 (Harvest Proceeds). Other pledge payments stay Pledge.
+     * The "Breakdown by Type" line of a transaction: its type, except that every Pledge-type
+     * transaction is shown as Harvest, whatever the pledge's purpose or the account it is posted to
+     * (the church's rule). Display only.
      */
-    private const HARVEST_LINE_SQL = "CASE WHEN transactions.type = 'Pledge' AND ("
-        . "EXISTS (SELECT 1 FROM pledge_payments pp JOIN pledges pl ON pl.id = pp.pledge_id"
-        . " JOIN pledge_purposes pu ON pu.id = pl.pledge_purpose_id"
-        . " WHERE pp.transaction_id = transactions.id AND pp.deleted_at IS NULL AND LOWER(pu.name) LIKE '%harvest%')"
-        . " OR (NOT EXISTS (SELECT 1 FROM pledge_payments pp2 WHERE pp2.transaction_id = transactions.id AND pp2.deleted_at IS NULL)"
-        . " AND transactions.account_id = (SELECT a.id FROM accounts a WHERE a.code = '4300' LIMIT 1))"
-        . ") THEN 'Harvest' ELSE transactions.type END";
+    private const HARVEST_LINE_SQL = "CASE WHEN transactions.type = 'Pledge' THEN 'Harvest' ELSE transactions.type END";
 
     public function report(Request $request)
     {
@@ -703,7 +696,7 @@ class FinanceController extends Controller
         $expense = (clone $query)->where('category', 'Expense')->sum('amount');
         $balance = $income - $expense;
 
-        // One Harvest line: Harvest-type transactions plus the Pledge-type payments on harvest pledges
+        // One Harvest line: Harvest-type transactions plus every Pledge-type transaction
         // (display only: the cards and the grand total are unchanged, every transaction is counted once).
         $byType = Transaction::selectRaw(self::HARVEST_LINE_SQL . ' as line, category, SUM(amount) as total, COUNT(*) as count')
             ->tap($scope)

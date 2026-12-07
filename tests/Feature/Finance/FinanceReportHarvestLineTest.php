@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/** Finance Report, Breakdown by Type: one Harvest line (Harvest + payments on harvest pledges). */
+/** Finance Report, Breakdown by Type: one Harvest line (Harvest + every Pledge-type transaction). */
 class FinanceReportHarvestLineTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,10 +40,10 @@ class FinanceReportHarvestLineTest extends TestCase
         $this->tx('Harvest', '50.00', '2026-08-20');
         $this->payment($harvestPledge, '30.00', '2026-08-06');         // Pledge-type, harvest pledge
         $this->payment($harvest2026Pledge, '7.00', '2026-08-07');      // purpose named "Harvest 2026"
-        $this->payment($buildingPledge, '20.00', '2026-08-07');        // Pledge-type, Building Fund
+        $this->payment($buildingPledge, '20.00', '2026-08-07');        // Pledge-type, Building Fund: also Harvest
         $this->tx('Pledge', '5.00', '2026-08-08', 'Confirmed', $this->harvestProceeds);   // no link, on 4300
-        $this->tx('Pledge', '3.00', '2026-08-09', 'Confirmed', $this->otherIncome);       // no link, other account
-        $this->payment($buildingPledge, '2.00', '2026-08-10', $this->harvestProceeds);    // Building Fund link beats account 4300
+        $this->tx('Pledge', '3.00', '2026-08-09', 'Confirmed', $this->otherIncome);       // no link, other account: also Harvest
+        $this->payment($buildingPledge, '2.00', '2026-08-10', $this->harvestProceeds);    // Building Fund, posted to 4300
         $this->payment($buildingPledge, '10.00', '2026-09-03');
         $this->tx('Expense', '40.00', '2026-08-11', 'Confirmed', $this->account('5100', 'Welfare', 'Expense'), 'Expense');
         $this->tx('Harvest', '999.00', '2026-08-12', 'Pending');       // not Confirmed: never counted
@@ -100,21 +100,24 @@ class FinanceReportHarvestLineTest extends TestCase
         return array_sum(array_map(fn ($k, $v) => str_starts_with($k, 'Income ') ? $v['total'] : 0, array_keys($lines), $lines));
     }
 
-    public function test_harvest_is_one_line_with_the_harvest_pledge_payments(): void
+    public function test_harvest_is_one_line_with_every_pledge_type_transaction(): void
     {
         $lines = $this->lines($this->page(['year' => 2026, 'month' => 8]));
 
-        // 100 + 50 (Harvest type) + 30 + 7 (harvest pledges) + 5 (no link, account 4300)
-        $this->assertSame(['count' => 5, 'total' => 192.0], $lines['Income Harvest']);
+        // Harvest type 100 + 50; Pledge type 30 + 7 + 20 + 5 + 3 + 2, whatever the purpose or account
+        $this->assertSame(['count' => 8, 'total' => 217.0], $lines['Income Harvest']);
+        $this->assertArrayNotHasKey('Income Pledge', $lines);
+        $this->assertSame(['count' => 1, 'total' => 40.0], $lines['Expense Expense']);
     }
 
-    public function test_other_pledge_payments_stay_on_their_own_pledge_line(): void
+    public function test_other_types_keep_their_own_line(): void
     {
+        $this->tx('Tithe', '11.00', '2026-08-13', 'Confirmed', $this->harvestProceeds);
+
         $lines = $this->lines($this->page(['year' => 2026, 'month' => 8]));
 
-        // 20 (Building Fund) + 3 (no link, other account) + 2 (Building Fund link, though posted to 4300)
-        $this->assertSame(['count' => 3, 'total' => 25.0], $lines['Income Pledge']);
-        $this->assertSame(['count' => 1, 'total' => 40.0], $lines['Expense Expense']);
+        $this->assertSame(['count' => 1, 'total' => 11.0], $lines['Income Tithe']);
+        $this->assertSame(['count' => 8, 'total' => 217.0], $lines['Income Harvest']);
     }
 
     public function test_the_lines_add_up_to_the_cards_and_the_cards_are_unchanged(): void
@@ -138,8 +141,8 @@ class FinanceReportHarvestLineTest extends TestCase
         $response = $this->page(['year' => 2026]);
         $lines = $this->lines($response);
 
-        $this->assertSame(['count' => 5, 'total' => 192.0], $lines['Income Harvest']);
-        $this->assertSame(['count' => 4, 'total' => 35.0], $lines['Income Pledge']);   // the 10 in September too
+        $this->assertSame(['count' => 9, 'total' => 227.0], $lines['Income Harvest']);   // the 10 in September too
+        $this->assertArrayNotHasKey('Income Pledge', $lines);
         $this->assertSame(227.0, $this->incomeLinesTotal($lines));
         $this->assertSame(227.0, (float) $response->viewData('income'));
         $this->assertSame(187.0, (float) $response->viewData('balance'));
@@ -150,23 +153,24 @@ class FinanceReportHarvestLineTest extends TestCase
         $response = $this->page(['date_from' => '2026-08-06', 'date_to' => '2026-08-08']);
         $lines = $this->lines($response);
 
-        // 30 (harvest pledge, 6 Aug) + 7 (7 Aug) + 5 (8 Aug, no link, 4300); the Building Fund 20 is the only Pledge
-        $this->assertSame(['count' => 3, 'total' => 42.0], $lines['Income Harvest']);
-        $this->assertSame(['count' => 1, 'total' => 20.0], $lines['Income Pledge']);
+        // 30 (6 Aug) + 7 and the Building Fund 20 (7 Aug) + 5 (8 Aug)
+        $this->assertSame(['count' => 4, 'total' => 62.0], $lines['Income Harvest']);
+        $this->assertArrayNotHasKey('Income Pledge', $lines);
         $this->assertSame(62.0, (float) $response->viewData('income'));
         $this->assertSame(62.0, $this->incomeLinesTotal($lines));
 
         $from = $this->lines($this->page(['date_from' => '2026-09-01']));
-        $this->assertArrayNotHasKey('Income Harvest', $from);
-        $this->assertSame(['count' => 1, 'total' => 10.0], $from['Income Pledge']);
+        $this->assertSame(['count' => 1, 'total' => 10.0], $from['Income Harvest']);   // a Building Fund payment
+        $this->assertArrayNotHasKey('Income Pledge', $from);
     }
 
-    public function test_the_page_shows_one_harvest_line_and_the_pledge_line(): void
+    public function test_the_page_shows_one_harvest_line_and_no_pledge_line(): void
     {
         $html = $this->page(['year' => 2026, 'month' => 8])->getContent();
 
-        $this->assertSame(1, substr_count($html, 'GHS 192.00'));
-        $this->assertStringContainsString('GHS 25.00', $html);
+        $this->assertStringContainsString('GHS 217.00', $html);
+        $this->assertDoesNotMatchRegularExpression('~<td style="font-weight:600;">\s*Pledge\s*</td>~', $html);
+        $this->assertMatchesRegularExpression('~<td style="font-weight:600;">\s*Harvest\s*</td>~', $html);
     }
 
     public function test_it_changes_no_data(): void
