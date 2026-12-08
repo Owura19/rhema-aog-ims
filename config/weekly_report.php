@@ -35,13 +35,15 @@ return [
     ],
 
     /*
-     * Page 3, in the workbook's wording ("RCEIPT" there is corrected). Its cash payments leave
-     * out loan repayments; under the cash line is what is still owed on `loan_account_code`.
+     * Page 3, in the workbook's wording ("RCEIPT" there is corrected). Loan repayments have their
+     * own line, apart from the cash payments; under the cash line is what is still owed on
+     * `loan_account_code`.
      */
     'cover' => [
         'section'        => 'FINANCIAL REPORT',
         'total_receipts' => 'TOTAL RECEIPT:',
         'total_payments' => 'LESS: CASH PAYMENTS',
+        'loan_repayments' => 'LESS: LOAN REPAYMENTS',
         'balance'        => 'CASH & CASH EQUIVALENT',
         'loan_balance'   => 'TEMPLE CONSTRUCTION LOAN BALANCE',
         'loan_account_code' => '2100',                                  // Loans Payable

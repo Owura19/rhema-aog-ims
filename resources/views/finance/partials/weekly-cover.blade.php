@@ -18,6 +18,12 @@
         <td style="padding:10px 8px 10px 0;">{{ $cover['total_payments'] }}</td>
         <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($coverNote['total_payments'], 2) }}</td>
     </tr>
+    @if($coverNote['loan_repayments'] !== null)
+        <tr data-cover="loan_repayments" style="color:#b91c1c;">
+            <td style="padding:10px 8px 10px 0;">{{ $cover['loan_repayments'] }}</td>
+            <td style="text-align:right; padding:10px 0; white-space:nowrap;">{{ number_format($coverNote['loan_repayments'], 2) }}</td>
+        </tr>
+    @endif
     <tr data-cover="balance">
         <td style="padding:10px 8px 10px 0;">{{ $cover['balance'] }}</td>
         <td style="text-align:right; padding:10px 0; white-space:nowrap; border-top:1px solid #1e293b; border-bottom:3px double #1e293b;">{{ number_format($coverNote['balance'], 2) }}</td>

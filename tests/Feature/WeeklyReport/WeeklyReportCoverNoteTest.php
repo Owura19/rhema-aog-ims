@@ -20,8 +20,8 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * The Cover Note the accountant's way: loan repayments are not cash payments, and the loan
- * still owed is shown under the cash line. Made-up week: 5-11 October 2026.
+ * The Cover Note: loan repayments have their own line apart from the cash payments, both come
+ * off the cash line, and the loan still owed is shown under it. Made-up week: 5-11 October 2026.
  */
 class WeeklyReportCoverNoteTest extends TestCase
 {
@@ -150,17 +150,55 @@ class WeeklyReportCoverNoteTest extends TestCase
         return $pages;
     }
 
-    public function test_loan_repayments_are_left_out_of_the_cash_payments(): void
+    public function test_loan_repayments_have_their_own_line_and_come_off_the_cash(): void
     {
         $this->loanWeek();
 
         $this->assertSame(
-            ['total_receipts' => 1100.1, 'total_payments' => 30.05, 'balance' => 1070.05, 'loan_balance' => 4000.2],
+            ['total_receipts' => 1100.1, 'total_payments' => 30.05, 'loan_repayments' => 1000.1, 'balance' => 69.95, 'loan_balance' => 4000.2],
             $this->cover(),
         );
-        // the rest of the report still counts them
+        // the Weekly Returns count them as payments, as before
         $report = app(WeeklyReport::class)->build(self::WEEK['from'], self::WEEK['to']);
         $this->assertSame([1030.15, 69.95], [$report['total_payments'], $report['balance']]);
+    }
+
+    public function test_the_cash_figure_is_the_weekly_returns_figure(): void
+    {
+        $this->loanWeek();   // 1,000.10 taken automatically
+        app(LoanService::class)->adjust(Loan::sole(), 'repayment', 40.07, '2026-10-08', 'Paid at the counter', $this->a['1100']->id, User::factory()->create()->id);
+        $this->tx('2100', '12.13');   // posted to the loan account by hand
+
+        $report = app(WeeklyReport::class)->build(self::WEEK['from'], self::WEEK['to']);
+        $cover = $this->cover();
+
+        $this->assertSame([30.05, 1052.3, 17.75], [$cover['total_payments'], $cover['loan_repayments'], $cover['balance']]);
+        $this->assertSame($report['balance'], $cover['balance']);
+        // each payment is on one of the two lines, once
+        $this->assertSame((int) round($report['total_payments'] * 100), (int) round($cover['total_payments'] * 100) + (int) round($cover['loan_repayments'] * 100));
+
+        $page = $this->screen();
+        $returns = $this->text($page, '//*[@id="weekly-returns"]//tfoot');
+        $this->assertSame('CASH & CASH EQUIVALENT 17.75', str_replace('GHS ', '', $returns));
+        $this->assertStringContainsString('CASH & CASH EQUIVALENT 17.75', $this->text($page, '//*[@id="weekly-cover"]'));
+    }
+
+    public function test_a_payment_on_a_loans_own_liability_account_is_a_repayment(): void
+    {
+        $this->loansPayable();
+        $this->account('2150', 'Building Loan', 'Liability', '2000');
+        $service = app(LoanService::class);
+        $service->create([
+            'lender' => 'Bank', 'liability_account_id' => $this->a['2150']->id, 'opening_balance' => 900, 'opening_date' => '2026-01-01',
+            'opening_counter_account_id' => $service->openingEquityAccount()->id, 'repayment_start_date' => '2026-01-01',
+            'counted_types' => ['Harvest'], 'repayment_source' => Loan::SOURCE_RECEIVED,
+        ], User::factory()->create()->id);
+        $this->tx('2150', '25.00');
+        $this->tx('5201', '30.05');
+
+        $cover = $this->cover();
+
+        $this->assertSame([30.05, 25.0], [$cover['total_payments'], $cover['loan_repayments']]);
     }
 
     public function test_the_balance_is_as_at_the_to_date(): void
@@ -176,7 +214,7 @@ class WeeklyReportCoverNoteTest extends TestCase
         $this->assertSame(3500.2, app(LoanService::class)->ledgerBalance(Loan::sole()));
     }
 
-    public function test_the_screen_and_pdf_show_the_loan_line_under_the_cash_line(): void
+    public function test_the_screen_and_pdf_show_both_loan_lines_on_one_page(): void
     {
         $this->loanWeek(488000);
         $this->tx('4300', '300.00', '2026-10-12', '1536');
@@ -184,7 +222,7 @@ class WeeklyReportCoverNoteTest extends TestCase
         $page = $this->screen();
         $pages = $this->pdfPages($this->download());
 
-        $figures = 'TOTAL RECEIPT: 1,100.10 LESS: CASH PAYMENTS 30.05 CASH & CASH EQUIVALENT 1,070.05 ' . self::LINE . ' 486,999.90';
+        $figures = 'TOTAL RECEIPT: 1,100.10 LESS: CASH PAYMENTS 30.05 LESS: LOAN REPAYMENTS 1,000.10 CASH & CASH EQUIVALENT 69.95 ' . self::LINE . ' 486,999.90';
         $this->assertStringContainsString($figures, $this->text($page, '//*[@id="weekly-cover"]'));
         $this->assertStringContainsString($figures, $pages[0]);
         $this->assertStringContainsString('AUDITOR', $pages[0]);   // still one page
@@ -192,6 +230,9 @@ class WeeklyReportCoverNoteTest extends TestCase
         $this->assertSame(1, substr_count(implode(' ', $pages), self::LINE));
 
         $style = fn (string $row) => $page->query("//tr[@data-cover='{$row}']/td[2]")->item(0)->getAttribute('style');
+        $this->assertSame($style('total_payments'), $style('loan_repayments'));
+        $row = fn (string $row) => $page->query("//tr[@data-cover='{$row}']")->item(0)->getAttribute('style');
+        $this->assertSame($row('total_payments'), $row('loan_repayments'));
         $this->assertSame($style('balance'), $style('loan_balance'));
         $this->assertStringContainsString('border-bottom:3px double', $style('loan_balance'));
     }
@@ -210,16 +251,33 @@ class WeeklyReportCoverNoteTest extends TestCase
             [$cover['total_receipts'], $cover['total_payments'], $cover['balance']],
         );
         $this->assertSame([100.0, 30.05, 69.95], [$cover['total_receipts'], $cover['total_payments'], $cover['balance']]);
+        $this->assertNull($cover['loan_repayments']);
     }
 
-    public function test_a_manual_loan_repayment_stays_a_cash_payment(): void
+    public function test_the_repayments_line_is_hidden_in_a_week_without_repayments(): void
+    {
+        $this->loan(500);   // still owed, but nothing repaid this week
+        $this->tx('4200', '100.00');
+        $this->tx('5201', '30.05');
+
+        $page = $this->screen();
+        $pdf = implode(' ', $this->pdfPages($this->download()));
+
+        $this->assertNull($this->cover()['loan_repayments']);
+        $this->assertCount(0, $page->query('//tr[@data-cover="loan_repayments"]'));
+        $this->assertStringNotContainsString('LOAN REPAYMENTS', $this->text($page, '//*[@id="weekly-cover"]'));
+        $this->assertStringNotContainsString('LOAN REPAYMENTS', $pdf);
+        $this->assertStringContainsString('LESS: CASH PAYMENTS 30.05 CASH & CASH EQUIVALENT 69.95 ' . self::LINE . ' 500.00', $pdf);
+    }
+
+    public function test_a_manual_loan_repayment_is_on_the_repayments_line(): void
     {
         $loan = $this->loan(1000);
         app(LoanService::class)->adjust($loan, 'repayment', 40, '2026-10-08', 'Paid at the counter', $this->a['1100']->id, User::factory()->create()->id);
 
         $cover = $this->cover();
 
-        $this->assertSame([40.0, 960.0], [$cover['total_payments'], $cover['loan_balance']]);
+        $this->assertSame([0.0, 40.0, -40.0, 960.0], [$cover['total_payments'], $cover['loan_repayments'], $cover['balance'], $cover['loan_balance']]);
     }
 
     public function test_the_line_is_hidden_without_a_loan_account(): void
@@ -245,6 +303,23 @@ class WeeklyReportCoverNoteTest extends TestCase
         $this->loan(500);
 
         $this->assertNull($this->cover(['from' => '2025-12-22', 'to' => '2025-12-28'])['loan_balance']);
+    }
+
+    public function test_the_cover_note_stays_one_page_with_every_line_and_the_longest_title(): void
+    {
+        $this->loan(99000000);
+        $this->tx('4300', '88000000.00', cash: '1536');
+        $this->tx('4200', '1000000.00');
+        $this->tx('5201', '900000.00');
+        $title = str_pad('', 150, 'HARVEST WEEK ');   // the longest accepted
+        $user = User::factory()->create()->assignRole('Finance Officer');
+
+        $pages = $this->pdfPages($this->actingAs($user)->get(route('finance.weekly-report.pdf', self::WEEK + ['title' => $title]))->assertOk());
+
+        foreach (['LESS: LOAN REPAYMENTS 88,000,000.00', self::LINE . ' 11,000,000.00', 'ACCOUNTANT', 'AUDITOR'] as $words) {
+            $this->assertStringContainsString($words, $pages[0]);
+        }
+        $this->assertStringContainsString('BANK DEPOSITS & BALANCES', $pages[1]);
     }
 
     public function test_opening_the_report_changes_no_data(): void
