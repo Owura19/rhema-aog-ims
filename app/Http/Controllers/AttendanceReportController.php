@@ -17,6 +17,13 @@ class AttendanceReportController extends Controller
         return view('attendance.reports.weekly', $this->reports->weekly($weeks) + ['weeks' => $weeks, 'choices' => config('attendance.weeks')]);
     }
 
+    public function trend(Request $request)
+    {
+        $weeks = $this->weeks($request);
+
+        return view('attendance.reports.trend', ['rows' => $this->reports->trend($weeks), 'weeks' => $weeks, 'choices' => config('attendance.weeks')]);
+    }
+
     /** The number of Sundays asked for, if it is one of the offered numbers; otherwise the first offered. */
     private function weeks(Request $request): int
     {

@@ -101,6 +101,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::get('/attendance/report', [AttendanceController::class, 'report'])->name('attendance.report');
         Route::get('/attendance/reports/weekly', [AttendanceReportController::class, 'weekly'])->name('attendance.reports.weekly');
+        Route::get('/attendance/reports/trend', [AttendanceReportController::class, 'trend'])->name('attendance.reports.trend');
     });
     Route::middleware('permission:manage attendance')->group(function () {
         Route::post('/attendance/mark', [AttendanceController::class, 'mark'])->name('attendance.mark');
