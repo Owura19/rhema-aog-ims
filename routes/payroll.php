@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PayrollSettingsController;
+use App\Http\Controllers\PayrollStaffController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -13,6 +14,13 @@ Route::middleware(['no-store'])->group(function () {
 
     // ── Staff payroll ────────────────────────────────────────────────────────
     Route::middleware('permission:manage payroll')->prefix('payroll')->name('payroll.')->group(function () {
+        Route::get('/staff', [PayrollStaffController::class, 'index'])->name('staff.index');
+        Route::get('/staff/create', [PayrollStaffController::class, 'create'])->name('staff.create');
+        Route::post('/staff', [PayrollStaffController::class, 'store'])->name('staff.store');
+        Route::get('/staff/{staff}/edit', [PayrollStaffController::class, 'edit'])->whereNumber('staff')->name('staff.edit');
+        Route::put('/staff/{staff}', [PayrollStaffController::class, 'update'])->whereNumber('staff')->name('staff.update');
+        Route::patch('/staff/{staff}/toggle-active', [PayrollStaffController::class, 'toggleActive'])->whereNumber('staff')->name('staff.toggle-active');
+
         Route::get('/settings', [PayrollSettingsController::class, 'index'])->name('settings');
         Route::put('/settings/start-month', [PayrollSettingsController::class, 'updateStartMonth'])->name('settings.start-month');
         Route::post('/settings/rates', [PayrollSettingsController::class, 'storeRates'])->name('settings.rates.store');
