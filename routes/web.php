@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ChurchServiceController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\CellGroupController;
@@ -99,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view attendance')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::get('/attendance/report', [AttendanceController::class, 'report'])->name('attendance.report');
+        Route::get('/attendance/reports/weekly', [AttendanceReportController::class, 'weekly'])->name('attendance.reports.weekly');
     });
     Route::middleware('permission:manage attendance')->group(function () {
         Route::post('/attendance/mark', [AttendanceController::class, 'mark'])->name('attendance.mark');

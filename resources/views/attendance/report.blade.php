@@ -14,6 +14,8 @@
     </a>
 </div>
 
+@include('attendance.reports._tabs', ['active' => 'services'])
+
 @if($reportData->isEmpty())
 <div class="card">
     <div style="text-align:center; padding:60px; color:#94a3b8;">
