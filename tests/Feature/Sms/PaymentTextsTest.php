@@ -228,7 +228,6 @@ class PaymentTextsTest extends TestCase
             'seed'                    => [['type' => 'Seed', 'account_code' => '4712']],
             'donation'                => [['type' => 'Donation', 'account_code' => '4412']],
             'other'                   => [['type' => 'Other', 'account_code' => '4700']],
-            'a typed pledge'          => [['type' => 'Pledge']],
             'expense type'            => [['type' => 'Expense', 'category' => 'Expense', 'account_code' => '5201']],
             'tithe paid out'          => [['category' => 'Expense']],
             'pending'                 => [['status' => 'Pending']],

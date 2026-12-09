@@ -164,17 +164,17 @@ class MeGivingTest extends TestCase
         ], $response->json('summary'));
     }
 
-    public function test_a_pledge_payment_appears_as_a_pledge_gift(): void
+    public function test_a_pledge_payment_appears_as_a_harvest_gift(): void
     {
         $this->pay($this->pledge($this->me), '250.00', '2026-06-01', 'Mobile Money');
 
         $this->api('GET', '/me/giving')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.type', 'Pledge')
+            ->assertJsonPath('data.0.type', 'Harvest')   // saved as Harvest money since "Pledge" stopped being a type
             ->assertJsonPath('data.0.amount', '250.00')
             ->assertJsonPath('data.0.date', '2026-06-01')
-            ->assertJsonPath('summary.by_type', [['type' => 'Pledge', 'total' => '250.00', 'count' => 1]]);
+            ->assertJsonPath('summary.by_type', [['type' => 'Harvest', 'total' => '250.00', 'count' => 1]]);
     }
 
     /** An older pledge payment that never became a transaction (as imported data has). */
@@ -194,7 +194,7 @@ class MeGivingTest extends TestCase
     public function test_pledge_payments_without_a_transaction_are_included_once_as_pledge(): void
     {
         $pledge = $this->pledge($this->me);
-        $linked = $this->pay($pledge, '100.00', '2026-06-01');                 // made its own Pledge transaction
+        $linked = $this->pay($pledge, '100.00', '2026-06-01');                 // made its own (Harvest) transaction
         $unlinked = $this->unlinkedPayment($pledge, '40.00', '2026-02-01');
         $this->unlinkedPayment($pledge, '5.00', '2026-02-02', ['deleted_at' => now()]);   // deleted: left out
         $deletedPledge = $this->pledge($this->me);
@@ -219,10 +219,14 @@ class MeGivingTest extends TestCase
                 'payment_method' => 'Cash',
             ])
             ->assertJsonPath('summary.year_total', '140.00')
-            ->assertJsonPath('summary.by_type', [['type' => 'Pledge', 'total' => '140.00', 'count' => 2]])
             ->assertJsonPath('summary.all_time_total', '140.00');
+        // the transaction is Harvest; the old payment with no transaction is still labelled Pledge
+        $byType = collect($response->json('summary.by_type'))->keyBy('type');
+        $this->assertSame(['100.00', 1], [$byType['Harvest']['total'], $byType['Harvest']['count']]);
+        $this->assertSame(['40.00', 1], [$byType['Pledge']['total'], $byType['Pledge']['count']]);
 
-        $this->api('GET', '/me/giving?type=Pledge')->assertJsonCount(2, 'data');
+        $this->api('GET', '/me/giving?type=Pledge')->assertJsonCount(1, 'data');
+        $this->api('GET', '/me/giving?type=Harvest')->assertJsonCount(1, 'data');
         $this->api('GET', '/me/giving?type=Tithe')->assertJsonCount(0, 'data');
     }
 
