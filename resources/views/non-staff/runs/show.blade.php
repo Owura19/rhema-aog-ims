@@ -19,7 +19,7 @@
     </div>
     <div style="padding:12px 24px; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;">
         Prepared by {{ $run->creator?->name ?? '—' }} on {{ $run->created_at->format('j M Y H:i') }}.
-        @if($run->isFinalised()) Finalised by {{ $run->finaliser?->name ?? '—' }} on {{ $run->finalised_at->format('j M Y H:i') }}. @endif
+        @if($run->isFinalised()) Finalised by {{ $run->finaliser?->name ?? '—' }} on {{ $run->finalised_at?->format('j M Y H:i') }}. @endif
         Allowances are paid in full, with no tax or deductions. Nothing here is posted to the finance ledger.
     </div>
 

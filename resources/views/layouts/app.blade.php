@@ -557,6 +557,15 @@
     </div>
     @endcan
 
+    @canany(['manage payroll', 'manage non-staff emoluments'])
+    <div class="sidebar-section">
+        <div class="sidebar-section-label">Payroll</div>
+        <a href="{{ route(auth()->user()->can('manage payroll') ? 'payroll.runs.index' : 'non-staff.runs.index') }}" class="sidebar-link {{ request()->routeIs('payroll.*', 'non-staff.*') ? 'active' : '' }}">
+            <i class="fas fa-money-check-dollar"></i> Payroll
+        </a>
+    </div>
+    @endcanany
+
     @can('manage users')
     <div class="sidebar-section">
         <div class="sidebar-section-label">Administration</div>
