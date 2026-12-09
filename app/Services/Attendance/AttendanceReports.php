@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceReports
 {
+    /** The member record's statuses, in the order they are checked. */
+    public const STATUSES = ['New', 'Lapsed', 'Regular', 'Irregular', 'No record'];
+
     // ── 1. weekly summary ──────────────────────────────────────────────
 
     /**
@@ -176,7 +179,7 @@ class AttendanceReports
      * Every Active member: tracked Sundays attended, how many were eligible, the percentage and
      * the status (config('attendance.member')).
      *
-     * @return array{tracked: int, rows: list<array>}
+     * @return array{tracked: int, latest: ?string, rows: list<array>}
      */
     public function memberRecord(): array
     {
@@ -190,7 +193,7 @@ class AttendanceReports
 
         usort($rows, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 
-        return ['tracked' => $tracked->count(), 'rows' => $rows];
+        return ['tracked' => $tracked->count(), 'latest' => $tracked->last(), 'rows' => $rows];
     }
 
     /**

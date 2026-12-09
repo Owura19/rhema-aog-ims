@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\AttendanceFollowUpExport;
+use App\Exports\AttendanceMemberRecordExport;
 use App\Services\Attendance\AttendanceReports;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -46,6 +47,44 @@ class AttendanceReportController extends Controller
         return response()->streamDownload(fn () => $export->write(), $export->filename(), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    public function members(Request $request)
+    {
+        [$status, $q] = $this->memberFilters($request);
+        $record = $this->reports->memberRecord();
+
+        return view('attendance.reports.members', [
+            'tracked' => $record['tracked'], 'status' => $status, 'q' => $q, 'statuses' => AttendanceReports::STATUSES,
+            'counts' => collect($record['rows'])->countBy('status')->all(),
+            'rows' => $this->filterMembers($record['rows'], $status, $q),
+        ]);
+    }
+
+    /** The member record as .xlsx: the same rows, with the same filters, as the page. */
+    public function membersExport(Request $request): StreamedResponse
+    {
+        [$status, $q] = $this->memberFilters($request);
+        $record = $this->reports->memberRecord();
+        $export = new AttendanceMemberRecordExport($this->filterMembers($record['rows'], $status, $q), $record['latest']);
+
+        return response()->streamDownload(fn () => $export->write(), $export->filename(), [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /** @return array{0: string, 1: string} the status filter (one of the statuses, or '') and the search text */
+    private function memberFilters(Request $request): array
+    {
+        $status = (string) $request->query('status');
+
+        return [in_array($status, AttendanceReports::STATUSES, true) ? $status : '', trim((string) $request->query('q'))];
+    }
+
+    private function filterMembers(array $rows, string $status, string $q): array
+    {
+        return array_values(array_filter($rows, fn (array $row) => ($status === '' || $row['status'] === $status)
+            && ($q === '' || mb_stripos($row['name'], $q) !== false || mb_stripos($row['member_id'], $q) !== false)));
     }
 
     /** The number of Sundays asked for, if it is one of the offered numbers; otherwise the first offered. */

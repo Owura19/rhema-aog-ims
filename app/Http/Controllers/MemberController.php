@@ -118,7 +118,10 @@ class MemberController extends Controller
         // What the "App / Portal Login" card shows
         $appAccess = MemberAppAccess::for($member);
 
-        return view('members.show', compact('member', 'otherMembers', 'appAccess'));
+        // The "Attendance" card, for those who may see attendance
+        $attendance = auth()->user()?->can('view attendance') ? app(\App\Services\Attendance\AttendanceReports::class)->recordFor($member) : null;
+
+        return view('members.show', compact('member', 'otherMembers', 'appAccess', 'attendance'));
     }
 
     // ── EDIT FORM ────────────────────────────────────────────────

@@ -60,6 +60,25 @@
             </div>
         </div>
 
+        @isset($attendance)
+        <!-- Attendance -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title"><i class="fas fa-user-check" style="color:#16a34a; margin-right:8px;"></i>Attendance</div>
+            </div>
+            <div style="padding:14px 20px; font-size:14px; color:#1e293b;">
+                @if($member->membership_status === 'Active')
+                    <div><span class="badge badge-info">{{ $attendance['status'] }}</span></div>
+                    <div style="margin-top:8px;">{{ $attendance['attended'] }} of {{ $attendance['eligible'] }} tracked Sundays{{ $attendance['percent'] !== null ? ' (' . $attendance['percent'] . '%)' : '' }}</div>
+                    <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Last attended: {{ $attendance['last'] ? \Carbon\Carbon::parse($attendance['last'])->format('M d, Y') : 'never recorded' }}</div>
+                    <div style="margin-top:10px;"><a href="{{ route('attendance.reports.members', ['q' => $member->member_id]) }}" style="font-size:13px; color:#2563eb;">Member attendance record &rarr;</a></div>
+                @else
+                    <div style="font-size:13px; color:#64748b;">Only Active members are in the attendance record. Attended {{ $attendance['attended'] }} tracked Sundays; last: {{ $attendance['last'] ? \Carbon\Carbon::parse($attendance['last'])->format('M d, Y') : 'never recorded' }}.</div>
+                @endif
+            </div>
+        </div>
+
+        @endisset
         <!-- Quick Info -->
         <div class="card">
             <div class="card-header">
