@@ -389,7 +389,8 @@ class FinanceController extends Controller
         $balanceOptions = PostingAccounts::options($balanceSheetAccounts);
 
         // A "Pledge" transaction has no harvest picker: the overpayment notice gets its figures here
-        $increaseFor = $transaction->type === 'Pledge' && $linked?->pledge && ! $linked->pledge->isGiver() && $linked->pledge->status !== 'Cancelled'
+        $increaseFor = ($transaction->type === 'Pledge' || ($this->isPledgePayment($transaction, $linked) && ! $linked->pledge?->harvest_id))
+            && $linked?->pledge && ! $linked->pledge->isGiver() && $linked->pledge->status !== 'Cancelled'
             ? ['pledged' => (float) $linked->pledge->amount_pledged, 'paid' => $linked->pledge->total_paid, 'current' => (float) $linked->amount]
             : null;
 
@@ -401,6 +402,7 @@ class FinanceController extends Controller
     {
         $linked  = $linker->linkedPayment($finance);
         $current = $linked?->pledge?->harvest_id;
+        $pledgeLocked = $this->isPledgePayment($finance, $linked);
 
         // Is anything other than the account being changed? (Correcting only the account, or
         // saving the form untouched, must leave the pledge, loan and member's texts alone.)
@@ -410,7 +412,7 @@ class FinanceController extends Controller
             'account_id'           => 'sometimes|nullable|exists:accounts,id',
             'cash_account_id'      => 'nullable|exists:accounts,id',
             // an Active harvest, or the one it is already recorded against
-            'harvest_id'           => ['nullable', $otherChanges ? 'required_if:type,Harvest' : 'sometimes', Rule::exists('harvests', 'id')->where(
+            'harvest_id'           => ['nullable', $otherChanges && ! $pledgeLocked ? 'required_if:type,Harvest' : 'sometimes', Rule::exists('harvests', 'id')->where(
                 fn ($q) => $q->where('status', 'Active')->when($current, fn ($q) => $q->orWhere('id', $current))
             )],
             'pledge_id'            => ['nullable', 'regex:/^([0-9]+|giver)$/'],
@@ -432,7 +434,8 @@ class FinanceController extends Controller
 
         // A payment recorded on a pledge's page ("Pledge" transaction): amount, date and method
         // may be corrected here, but cancelling or re-classifying it would leave the pledge wrong.
-        $pledgePayment = $finance->type === 'Pledge' ? $linker->linkedPayment($finance) : null;
+        // That is an old "Pledge" transaction, or a Harvest one the pledge page recorded.
+        $pledgePayment = $pledgeLocked ? $linked : null;
         if ($pledgePayment) {
             foreach (['status', 'type', 'category'] as $field) {
                 if ($validated[$field] !== $finance->{$field}) {
@@ -440,6 +443,17 @@ class FinanceController extends Controller
                         . ($pledgePayment->pledge?->reference ?? '(removed)') . ', so its status, type and category can\'t be changed here. '
                         . 'To cancel or remove it, delete the payment from the pledge page instead. Nothing was saved.']);
                 }
+            }
+
+            // Nor can the harvest or pledge it sits on be changed through the pickers.
+            $harvestSent = (string) $request->input('harvest_id');
+            $pledgeSent  = (string) $request->input('pledge_id');
+            if ($finance->type === 'Harvest'
+                && (($harvestSent !== '' && (int) $harvestSent !== (int) $pledgePayment->pledge?->harvest_id)
+                    || ($pledgeSent !== '' && ($pledgeSent === 'giver' ? ! $pledgePayment->pledge?->isGiver() : (int) $pledgeSent !== (int) $pledgePayment->pledge_id)))) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['pledge_payment' => 'This is a payment on pledge '
+                    . ($pledgePayment->pledge?->reference ?? '(removed)') . ', so the harvest and pledge it belongs to can\'t be changed here. '
+                    . 'Delete the payment from the pledge page instead and record it again. Nothing was saved.']);
             }
 
             // Who paid belongs to the pledge too. (Blank and missing are the same, and the form
@@ -477,7 +491,8 @@ class FinanceController extends Controller
                 ->with('success', "Transaction {$finance->reference} updated successfully!");
         }
 
-        [$harvest, $pledgeId] = $this->harvestTarget($request, $validated, $linker, $finance);
+        // (A pledge-page payment stays on its own pledge: the pickers are not read.)
+        [$harvest, $pledgeId] = $pledgePayment ? [null, null] : $this->harvestTarget($request, $validated, $linker, $finance);
 
         // The cash / bank side, read before the edit: the one chosen on the form, else the one
         // its ledger entry already uses.
@@ -505,7 +520,7 @@ class FinanceController extends Controller
             // transaction; a new member, harvest or pledge moves it; anything that is no
             // longer Confirmed harvest money loses it. Only for harvest money (now or before
             // this edit): a "Pledge" transaction keeps the pledge payment it belongs to.
-            if (($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
+            if (! $pledgePayment && ($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
                 $linker->sync($finance, $harvest, $pledgeId, $acceptIncrease);
             }
 
@@ -646,6 +661,16 @@ class FinanceController extends Controller
      * transaction is shown as Harvest, whatever the pledge's purpose or the account it is posted to
      * (the church's rule). Display only.
      */
+    /**
+     * Money recorded on a pledge's own page: an old "Pledge" transaction, or a Harvest one the
+     * pledge page made. Its amount, date and method may be corrected in Finance; it cannot be
+     * detached from its pledge.
+     */
+    private function isPledgePayment(Transaction $transaction, ?\App\Models\PledgePayment $linked): bool
+    {
+        return $linked && ($transaction->type === 'Pledge' || \App\Models\HarvestLinkEvent::isPledgePagePayment($linked->id));
+    }
+
     private const HARVEST_LINE_SQL = "CASE WHEN transactions.type = 'Pledge' THEN 'Harvest' ELSE transactions.type END";
 
     public function report(Request $request)

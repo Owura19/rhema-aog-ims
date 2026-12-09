@@ -9,6 +9,7 @@ class HarvestLinkEvent extends Model
 {
     public const SOURCE_REVIEW = 'review';
     public const SOURCE_FINANCE_FORM = 'finance_form';
+    public const SOURCE_PLEDGE_PAGE = 'pledge_page';   // a payment recorded on the pledge's own page
 
     protected $fillable = [
         'action', 'source', 'transaction_id', 'pledge_payment_id', 'pledge_id', 'harvest_id',
@@ -38,6 +39,15 @@ class HarvestLinkEvent extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Was this payment recorded on the pledge's own page? Such a payment is the pledge's own
+     * money: Finance may correct its amount, date and method, but not detach it.
+     */
+    public static function isPledgePagePayment(int $paymentId): bool
+    {
+        return static::where('pledge_payment_id', $paymentId)->where('action', 'link')->latest('id')->value('source') === self::SOURCE_PLEDGE_PAGE;
     }
 
     /** The review-page link event behind a payment that is still linked, if any. */

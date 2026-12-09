@@ -204,13 +204,12 @@ class PostToAccountByTypeTest extends TestCase
         $this->assertSame($codes, $this->offered($this->createPage(['type' => 'Expense', 'category' => 'Expense'])));
     }
 
-    public function test_pledge_still_offers_every_income_and_expense_account(): void
+    public function test_pledge_is_no_longer_a_type_for_new_transactions(): void
     {
-        $codes = Account::whereIn('type', ['Income', 'Expense'])->orderBy('code')->pluck('code')->all();
-
-        $this->assertSame($codes, $this->offered($this->createPage(['type' => 'Pledge'])));
+        // Pledge payments are Harvest now: the type is neither offered nor accepted for new money.
         $this->assertArrayNotHasKey('Pledge', $this->scriptLists(route('finance.create')));
-        $this->record('Pledge', '4101');
+        $this->store($this->form('Pledge', '4101'))->assertSessionHasErrors('type');
+        $this->assertSame(0, Transaction::where('type', 'Pledge')->count());
     }
 
     public function test_the_list_is_empty_until_a_type_is_chosen(): void
@@ -226,7 +225,7 @@ class PostToAccountByTypeTest extends TestCase
         $page = $this->dom(route('finance.create'));
 
         $this->assertSame(
-            ['', 'Tithe', 'Offering', 'Project Offering', 'Harvest', 'Seed', 'Pledge', 'Donation', 'Expense', 'Other',
+            ['', 'Tithe', 'Offering', 'Project Offering', 'Harvest', 'Seed', 'Donation', 'Expense', 'Other',
                 'Revival/Retreat/Seminar', 'Departments', 'Unknown MOMO', 'Fund Raising', 'All Night'],
             array_map(fn ($o) => $o->getAttribute('value'), iterator_to_array($page->query("//select[@name='type']/option"))),
         );
@@ -361,7 +360,7 @@ class PostToAccountByTypeTest extends TestCase
 
         $options = $this->dom(route('finance.index'))->query("//select[@name='type']/option");
         $this->assertSame(
-            ['', 'Tithe', 'Offering', 'First Fruit', 'Seed', 'Pledge', 'Donation', 'Expense', 'Other', ...array_keys(self::NEW_TYPES)],
+            ['', 'Tithe', 'Offering', 'First Fruit', 'Seed', 'Harvest', 'Donation', 'Expense', 'Other', ...array_keys(self::NEW_TYPES)],
             array_map(fn ($o) => $o->getAttribute('value'), iterator_to_array($options)),
         );
 

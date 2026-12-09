@@ -4,7 +4,7 @@
  * The Finance transaction types and the accounts each one may be posted to.
  *
  * Accounts are listed by code, so a list can be changed here alone. A type with no list
- * (Pledge, and the old First Fruit) may post to any income or expense account.
+ * (the old First Fruit and Pledge, which are no longer offered for new records) may post to any income or expense account.
  *
  * Asset and Liability entries are not governed by these lists: they post to an account of
  * that kind.
@@ -13,7 +13,7 @@ return [
 
     /* Offered for new transactions, in this order. The database enum must hold each one. */
     'types' => [
-        'Tithe', 'Offering', 'Project Offering', 'Harvest', 'Seed', 'Pledge', 'Donation', 'Expense', 'Other',
+        'Tithe', 'Offering', 'Project Offering', 'Harvest', 'Seed', 'Donation', 'Expense', 'Other',
         'Revival/Retreat/Seminar', 'Departments', 'Unknown MOMO', 'Fund Raising', 'All Night',
     ],
 

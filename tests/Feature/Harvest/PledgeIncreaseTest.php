@@ -269,17 +269,30 @@ class PledgeIncreaseTest extends TestCase
         $this->assertPledge(6000.0, 6000.0, 'Fulfilled', [1000.0]);
     }
 
-    public function test_a_pledge_transaction_edited_in_finance_follows_the_rule(): void
+    public static function pledgePaymentTypes(): array
+    {
+        return ['saved as Harvest' => ['Harvest'], 'an older Pledge record' => ['Pledge']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('pledgePaymentTypes')]
+    public function test_a_pledge_transaction_edited_in_finance_follows_the_rule(string $type): void
     {
         $this->pay(2000);
+        if ($type === 'Pledge') {   // the old record: type Pledge, no pledge-page marker
+            Transaction::query()->update(['type' => 'Pledge']);
+            \App\Models\HarvestLinkEvent::query()->delete();
+        }
         $tx = Transaction::sole();
-        $data = ['type' => 'Pledge', 'category' => 'Income', 'status' => 'Confirmed', 'transaction_date' => '2026-11-30', 'payment_method' => 'Cash',
+        $data = ['type' => $type, 'category' => 'Income', 'status' => 'Confirmed', 'transaction_date' => '2026-11-30', 'payment_method' => 'Cash',
             'member_id' => $this->member->id, 'payer_name' => $tx->payer_name, 'cash_account_id' => $this->a['1100']->id];
 
         $this->put(route('finance.update', $tx), $data + ['amount' => '8000'])->assertSessionHasErrors('accept_increase');
         $this->assertPledge(5000.0, 2000.0, 'Active', [null]);
 
-        $this->get(route('finance.edit', $tx))->assertOk()->assertSee('&quot;current&quot;:2000', false);
+        $page = $this->get(route('finance.edit', $tx))->assertOk();
+        if ($type === 'Pledge' || ! $this->pledge->harvest_id) {   // otherwise the harvest picker supplies the figures
+            $page->assertSee('&quot;current&quot;:2000', false);
+        }
         $this->put(route('finance.update', $tx), $data + ['amount' => '8000', 'accept_increase' => '1'])->assertSessionHasNoErrors();
         $this->assertPledge(8000.0, 8000.0, 'Fulfilled', [3000.0]);
 

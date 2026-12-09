@@ -59,15 +59,16 @@ class PledgePayment extends Model
             if (!$payment->transaction_id) {
                 $pledge = $payment->pledge;
                 if ($pledge) {
-                    $accountId = optional($pledge->purpose)->account_id
-                        ?? \App\Models\Account::where('code', '4700')->value('id'); // Other Income fallback
+                    // Every pledge payment is harvest money: 4300 Harvest Proceeds, whatever the
+                    // pledge's purpose (the church takes only Harvest pledges).
+                    $accountId = \App\Models\Account::where('code', '4300')->value('id');
                     $cashAccountId = self::defaultCashAccountId($payment->payment_method);
 
                     $purposeName = optional($pledge->purpose)->name;
                     $desc = "Pledge payment — {$pledge->reference}" . ($purposeName ? " ({$purposeName})" : '');
 
                     $transaction = \App\Models\Transaction::create([
-                        'type'             => 'Pledge',
+                        'type'             => 'Harvest',
                         'account_id'       => $accountId,
                         'category'         => 'Income',
                         'amount'           => $payment->amount,
@@ -95,6 +96,13 @@ class PledgePayment extends Model
 
                     $payment->transaction_id = $transaction->id;
                     $payment->saveQuietly();
+
+                    // Marks it as the pledge's own payment (the Finance edit page keeps it attached)
+                    \App\Models\HarvestLinkEvent::create([
+                        'action' => 'link', 'source' => \App\Models\HarvestLinkEvent::SOURCE_PLEDGE_PAGE,
+                        'transaction_id' => $transaction->id, 'pledge_payment_id' => $payment->id,
+                        'pledge_id' => $pledge->id, 'harvest_id' => $pledge->harvest_id, 'user_id' => $payment->recorded_by,
+                    ]);
 
                     // In case a loan counts this type: its entry exists now
                     app(\App\Services\Loans\LoanService::class)->syncTransaction($transaction);
