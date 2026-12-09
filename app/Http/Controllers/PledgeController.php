@@ -205,7 +205,8 @@ class PledgeController extends Controller
     public function create()
     {
         $members  = Member::orderBy('first_name')->get();
-        $purposes = PledgePurpose::active()->orderBy('name')->get();
+        // The church takes only Harvest pledges: other purposes are not offered for a new one
+        $purposes = PledgePurpose::active()->orderBy('name')->get()->filter->isHarvest()->values();
 
         $harvests = \App\Models\Harvest::where('status', 'Active')->orderBy('name')->get();
         $services = \App\Models\ChurchService::forPicker()->get();
@@ -265,7 +266,8 @@ class PledgeController extends Controller
     public function edit(Pledge $pledge)
     {
         $members  = Member::orderBy('first_name')->get();
-        $purposes = PledgePurpose::orderBy('name')->get();
+        // Harvest purposes, and the pledge's own purpose whatever it is
+        $purposes = PledgePurpose::orderBy('name')->get()->filter(fn ($p) => $p->isHarvest() || (int) $p->id === (int) $pledge->pledge_purpose_id)->values();
         $harvests = \App\Models\Harvest::orderBy('name')->get();
         $services = \App\Models\ChurchService::forPicker($pledge->church_service_id)->get();   // keeps this record's own service listed
         return view('pledges.edit', compact('pledge', 'members', 'purposes', 'harvests', 'services'));
