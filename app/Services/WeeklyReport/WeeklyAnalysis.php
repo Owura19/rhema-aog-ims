@@ -113,6 +113,9 @@ class WeeklyAnalysis
 
         foreach ($lines as $line) {
             foreach ($line['rows'] as $row) {
+                if (! ($row['counted'] ?? true)) {
+                    continue;   // listed on its note, but not in any total
+                }
                 $listed = collect($sections)->first(fn (array $s) => $this->matches($row, $s['expense_codes'] ?? [], $s['expense_names'] ?? []));
 
                 foreach ($row['paid_from'] as $portion) {

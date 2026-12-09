@@ -241,7 +241,7 @@
                                     @endforeach
                                 </table>
                             @endif
-                            @include('finance.partials.weekly-note-entries', ['rows' => $line['rows'], 'who' => $who, 'total' => $line['amount']])
+                            @include('finance.partials.weekly-note-entries', ['rows' => $line['rows'], 'who' => $who, 'total' => $line['amount'], 'totalLabel' => \App\Services\WeeklyReport\WeeklyReport::totalLabel($line)])
                         @endif
                     </section>
                 @endforeach
