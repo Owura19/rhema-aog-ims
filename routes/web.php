@@ -534,6 +534,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/harvests', [\App\Http\Controllers\HarvestController::class, 'index'])->name('harvests.index');
         Route::get('/harvests/{harvest}', [\App\Http\Controllers\HarvestController::class, 'show'])->name('harvests.show');
     });
+
+    // Payroll and non-staff emoluments (own file: permission 'manage payroll' / 'manage non-staff emoluments').
+    require __DIR__.'/payroll.php';
 });
 
 require __DIR__.'/auth.php';

@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsMember;
 use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\NoStoreResponse;
 use App\Support\Api\ApiExceptionRenderer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -30,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed'   => EnsurePasswordChanged::class,
             // Biometric bridge program (token per device, not a user login)
             'bridge.device'      => AuthenticateBridgeDevice::class,
+            // Salary pages: never cached by the browser
+            'no-store'           => NoStoreResponse::class,
         ]);
 
         // Mobile API (/api/*): always JSON, and rate limited ('api' limiter in AppServiceProvider).
