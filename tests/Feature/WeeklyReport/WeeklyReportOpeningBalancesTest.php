@@ -274,7 +274,7 @@ class WeeklyReportOpeningBalancesTest extends TestCase
         $officer = User::factory()->create()->assignRole('Finance Officer');
         $this->actingAs($officer)->get(route('finance.reports-hub'))->assertOk()->assertDontSee(route('finance.opening-balances'));
         $this->assertSame(0, JournalEntry::count());
-        $this->assertSame(41, Permission::count());
+        $this->assertSame(43, Permission::count());
     }
 
     public function test_guests_are_sent_to_login(): void
