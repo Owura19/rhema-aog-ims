@@ -16,7 +16,7 @@ use Tests\TestCase;
  * migration 2026_11_15_100100, 'manage announcements' from migration 2026_11_16_100100 and
  * the 3 day-born offering permissions from migration 2026_11_17_100100,
  * 'view weekly report' from migration 2026_11_30_100100 and 'view attendance follow-up' from
- * migration 2026_12_09_100000).
+ * migration 2026_12_09_100000, and the 2 payroll permissions (Super Admin only) from migration 2026_12_10_100000).
  * When production gains a permission (via a migration), add it to the seeder
  * AND to this snapshot.
  */
@@ -65,7 +65,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         'create events', 'create finance', 'create members', 'create visitors',
         'delete events', 'delete finance', 'delete members', 'delete visitors',
         'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
-        'manage announcements', 'manage attendance', 'manage cell groups', 'manage devotions', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
+        'manage announcements', 'manage attendance', 'manage cell groups', 'manage devotions', 'manage non-staff emoluments', 'manage payroll', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
         'moderate community',
         'publish day-born offering',
         'record day-born offering',
@@ -103,7 +103,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(self::ALL_PERMISSIONS, Permission::orderBy('name')->pluck('name')->all());
-        $this->assertSame(41, Permission::count());
+        $this->assertSame(43, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
@@ -125,7 +125,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(41, Permission::count());
+        $this->assertSame(43, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }

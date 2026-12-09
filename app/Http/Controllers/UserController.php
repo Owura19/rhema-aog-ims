@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Payroll\PayrollPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -35,7 +36,7 @@ class UserController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|max:255|unique:users,email',
             'phone'    => 'nullable|string|max:20',
-            'role'     => ['required', Rule::exists('roles', 'name')],
+            'role'     => ['required', Rule::exists('roles', 'name'), $this->notAPayrollRole()],
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
@@ -67,7 +68,7 @@ class UserController extends Controller
             'email'    => ['nullable', Rule::requiredIf($user->login_phone === null), 'email', 'max:255',
                            Rule::unique('users', 'email')->ignore($user->id)],
             'phone'    => 'nullable|string|max:20',
-            'role'     => ['required', Rule::exists('roles', 'name')],
+            'role'     => ['required', Rule::exists('roles', 'name'), $this->notAPayrollRole()],
             'password' => ['nullable', 'confirmed', Password::min(8)],
         ]);
 
@@ -119,5 +120,24 @@ class UserController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', "{$name}'s account has been deleted.");
+    }
+
+    /**
+     * Payroll is Super Admin only. This screen only ever picks a role (never single permissions), and it
+     * refuses any other role that holds a payroll permission, so those can't be handed out by accident.
+     * Only `php artisan payroll:grant {email}` gives them to someone who is not a Super Admin.
+     */
+    private function notAPayrollRole(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if ($value === 'Super Admin') {
+                return;
+            }
+
+            $role = Role::where('name', $value)->first();
+            if ($role && $role->permissions()->whereIn('name', PayrollPermissions::ALL)->exists()) {
+                $fail('That role carries payroll permissions and cannot be assigned here.');
+            }
+        };
     }
 }

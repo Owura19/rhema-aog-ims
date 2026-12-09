@@ -8,7 +8,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * The roles and permissions production has (11 roles, 40 permissions).
+ * The roles and permissions production has (11 roles, 43 permissions).
  * Kept in line with production: RolesAndPermissionsSeederTest checks a fresh
  * seed gives exactly these sets. New permissions reach production through a
  * migration; add them here too so fresh installs match.
@@ -88,6 +88,11 @@ class RolesAndPermissionsSeeder extends Seeder
 
             // Weekly financial report (production: migration 2026_11_30_100100_add_weekly_report_permission)
             'view weekly report',
+
+            // Payroll (production: migration 2026_12_10_100000_add_payroll_permissions). Super Admin only:
+            // anyone else is given them by name with `php artisan payroll:grant {email}`.
+            'manage payroll',
+            'manage non-staff emoluments',
 
             // Reports
             'view reports',
