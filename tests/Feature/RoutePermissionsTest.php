@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances (50 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (56 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -39,7 +39,7 @@ class RoutePermissionsTest extends TestCase
             'delete events', 'delete finance', 'delete members', 'delete visitors',
             'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
             'manage attendance', 'manage cell groups', 'manage pledges', 'manage roles', 'manage settings', 'manage users',
-            'view attendance', 'view cell groups', 'view events', 'view finance', 'view members', 'view pledges',
+            'view attendance', 'view attendance follow-up', 'view cell groups', 'view events', 'view finance', 'view members', 'view pledges',
             'view reports', 'view visitors', 'view weekly report',
         ],
         self::OFFICE_STAFF => [
@@ -106,6 +106,15 @@ class RoutePermissionsTest extends TestCase
         'finance.weekly-report' => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'finance.weekly-report.pdf' => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
 
+        // Att. Reports tabs — 'view attendance' (Office Staff included); the absentee list and its export, with
+        // phone numbers, need 'view attendance follow-up' (Pastor, HOD, Cell Leader, Super Admin: see AbsenteeReportTest)
+        'attendance.reports.weekly'           => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'attendance.reports.trend'            => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'attendance.reports.members'          => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'attendance.reports.members.export'   => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'attendance.reports.absentees'        => ['GET', [], [self::SUPER_ADMIN]],
+        'attendance.reports.absentees.export' => ['GET', [], [self::SUPER_ADMIN]],
+
         // Opening balances — Super Admin only (role middleware)
         'finance.opening-balances'        => ['GET', [], [self::SUPER_ADMIN]],
         'finance.opening-balances.update' => ['PUT', [], [self::SUPER_ADMIN]],
@@ -171,14 +180,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/relationships#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(50, $expected);
+        $this->assertCount(56, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

@@ -41,6 +41,7 @@ class RolesAndPermissionsSeeder extends Seeder
             // Attendance
             'view attendance',
             'manage attendance',
+            'view attendance follow-up',   // the absentee list, with phone numbers
 
             // Finance
             'view finance',
@@ -115,6 +116,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view members',
             'view visitors',
             'view attendance',
+            'view attendance follow-up',
             'view finance',
             'view cell groups',
             'view events',
@@ -141,6 +143,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'create visitors',
             'edit visitors',
             'view attendance',
+            'view attendance follow-up',
             'manage attendance',
             'view cell groups',
             'manage cell groups',
@@ -156,6 +159,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'create visitors',
             'edit visitors',
             'view attendance',
+            'view attendance follow-up',
             'manage attendance',
             'view cell groups',
             'view events',

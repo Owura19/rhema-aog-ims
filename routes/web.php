@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ChurchServiceController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\CellGroupController;
@@ -99,6 +100,15 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view attendance')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::get('/attendance/report', [AttendanceController::class, 'report'])->name('attendance.report');
+        Route::get('/attendance/reports/weekly', [AttendanceReportController::class, 'weekly'])->name('attendance.reports.weekly');
+        Route::get('/attendance/reports/trend', [AttendanceReportController::class, 'trend'])->name('attendance.reports.trend');
+        Route::get('/attendance/reports/members', [AttendanceReportController::class, 'members'])->name('attendance.reports.members');
+        Route::get('/attendance/reports/members/export', [AttendanceReportController::class, 'membersExport'])->name('attendance.reports.members.export');
+    });
+    // The absentee list carries phone numbers: Pastor, HOD, Cell Leader, Super Admin.
+    Route::middleware('permission:view attendance follow-up')->group(function () {
+        Route::get('/attendance/reports/absentees', [AttendanceReportController::class, 'absentees'])->name('attendance.reports.absentees');
+        Route::get('/attendance/reports/absentees/export', [AttendanceReportController::class, 'absenteesExport'])->name('attendance.reports.absentees.export');
     });
     Route::middleware('permission:manage attendance')->group(function () {
         Route::post('/attendance/mark', [AttendanceController::class, 'mark'])->name('attendance.mark');
