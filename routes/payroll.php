@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayrollSettingsController;
 use App\Http\Controllers\PayrollStaffController;
@@ -28,6 +29,11 @@ Route::middleware(['no-store'])->group(function () {
         Route::post('/runs/{run}/regenerate', [PayrollRunController::class, 'regenerate'])->whereNumber('run')->name('runs.regenerate');
         Route::post('/runs/{run}/lines/{line}/exclude', [PayrollRunController::class, 'exclude'])->whereNumber(['run', 'line'])->name('runs.lines.exclude');
         Route::post('/runs/{run}/lines/{line}/include', [PayrollRunController::class, 'include'])->whereNumber(['run', 'line'])->name('runs.lines.include');
+        Route::get('/runs/{run}/payslips', [PayrollReportController::class, 'payslips'])->whereNumber('run')->name('runs.payslips');
+        Route::get('/runs/{run}/payslips/{line}', [PayrollReportController::class, 'payslip'])->whereNumber(['run', 'line'])->name('runs.payslip');
+        Route::get('/runs/{run}/bank-schedule', [PayrollReportController::class, 'bank'])->whereNumber('run')->name('runs.bank');
+        Route::get('/runs/{run}/paye-schedule', [PayrollReportController::class, 'paye'])->whereNumber('run')->name('runs.paye');
+        Route::get('/runs/{run}/ssnit-schedule', [PayrollReportController::class, 'ssnit'])->whereNumber('run')->name('runs.ssnit');
         Route::post('/runs/{run}/finalise', [PayrollRunController::class, 'finalise'])->whereNumber('run')->name('runs.finalise');
 
         Route::get('/settings', [PayrollSettingsController::class, 'index'])->name('settings');

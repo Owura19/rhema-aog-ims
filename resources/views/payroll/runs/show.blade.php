@@ -41,6 +41,10 @@
     @else
         <div style="padding:14px 24px; border-bottom:1px solid #f1f5f9; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
             <span style="font-size:13px; color:#64748b;"><i class="fas fa-lock"></i> Locked: no edits.</span>
+            <a href="{{ route('payroll.runs.payslips', $run) }}" class="btn-primary btn-sm"><i class="fas fa-file-pdf"></i> All payslips (PDF)</a>
+            <a href="{{ route('payroll.runs.bank', $run) }}" class="btn-outline btn-sm"><i class="fas fa-file-excel"></i> Bank transfer schedule</a>
+            <a href="{{ route('payroll.runs.paye', $run) }}" class="btn-outline btn-sm"><i class="fas fa-file-excel"></i> PAYE schedule (GRA)</a>
+            <a href="{{ route('payroll.runs.ssnit', $run) }}" class="btn-outline btn-sm"><i class="fas fa-file-excel"></i> SSNIT schedule</a>
             @role('Super Admin')
                 <form method="POST" action="{{ route('payroll.runs.reopen', $run) }}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;" onsubmit="return confirm('Reopen this finalised payroll as a draft?');">
                     @csrf
@@ -57,7 +61,7 @@
         <div class="table-wrap">
         <table class="table">
             <thead>
-                <tr><th>Name</th><th>Job title</th><th style="text-align:right;">Basic</th><th style="text-align:right;">SSNIT 5.5% (employee)</th><th style="text-align:right;">Taxable</th><th style="text-align:right;">PAYE</th><th style="text-align:right;">Net pay</th><th style="text-align:right;">SSNIT employer (on top)</th>@if($run->isDraft())<th></th>@endif</tr>
+                <tr><th>Name</th><th>Job title</th><th style="text-align:right;">Basic</th><th style="text-align:right;">SSNIT (employee)</th><th style="text-align:right;">Taxable</th><th style="text-align:right;">PAYE</th><th style="text-align:right;">Net pay</th><th style="text-align:right;">SSNIT employer (on top)</th><th></th></tr>
             </thead>
             <tbody>
             @forelse($paid as $line)
@@ -70,6 +74,9 @@
                     <td style="text-align:right;">@cedis($line->paye)</td>
                     <td style="text-align:right; font-weight:600;">@cedis($line->net)</td>
                     <td style="text-align:right;">@cedis($line->ssnit_employer)</td>
+                    @if($run->isFinalised())
+                        <td style="text-align:right;"><a href="{{ route('payroll.runs.payslip', [$run, $line]) }}" class="btn-outline btn-sm"><i class="fas fa-file-pdf"></i> Payslip</a></td>
+                    @endif
                     @if($run->isDraft())
                         <td style="text-align:right;">
                             <details>
@@ -97,7 +104,7 @@
                     <td style="text-align:right;">@cedis($run->total_paye)</td>
                     <td style="text-align:right;">@cedis($run->total_net)</td>
                     <td style="text-align:right;">@cedis($run->total_ssnit_employer)</td>
-                    @if($run->isDraft())<td></td>@endif
+                    <td></td>
                 </tr>
             </tfoot>
             @endif
