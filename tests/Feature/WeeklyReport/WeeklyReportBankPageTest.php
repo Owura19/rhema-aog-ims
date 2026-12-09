@@ -356,7 +356,7 @@ class WeeklyReportBankPageTest extends TestCase
         $this->assertSame(100.0, $this->bank(['from' => '2026-10-06', 'to' => '2026-10-11'])['rows'][0]['bf']);
     }
 
-    public function test_the_screen_shows_the_columns_total_footnote_note_and_signatures(): void
+    public function test_the_screen_shows_the_columns_total_footnote_and_note_without_signatures(): void
     {
         $this->sampleWeek();
 
@@ -371,10 +371,12 @@ class WeeklyReportBankPageTest extends TestCase
         $this->assertStringContainsString('FIDELITY BANK 200.00 1,500.00 * 0.00 1,700.00', $text);
         $this->assertStringContainsString('C/U - AUXILIARY DEPARTMENTS 70.00 -150.00 0.00 -80.00 TOTAL DEPOSITS & BALANCES 6,280.50 16,041.00 2,125.00 20,196.50', $text);
         $this->assertStringContainsString('* FIDELITY BANK: the deposit includes GHS 1,500.00 transferred from ATWIMA RURAL BANK A/C 51.', $text);
-        $this->assertStringContainsString('PREPARED BY: ACCOUNTANT CHECKED BY: TREASURER VERIFIED BY: FINANCE MANAGER AUTHENTICATE BY: AUDITOR', $text);
+        foreach (['PREPARED BY', 'CHECKED BY', 'VERIFIED BY', 'AUTHENTICATE BY'] as $label) {
+            $this->assertStringNotContainsString($label, $text);
+        }
         $this->assertStringEndsWith("Balance is what each account should hold if every week's net is banked. It may differ from the bank statement.", $text);
         $this->assertCount(11, $page->query('//*[@id="weekly-bank"]//tr[@data-account]'));
-        $this->assertCount(4, $page->query('//*[@id="weekly-bank"]//*[@data-signatures]//div[contains(@style, "dotted")]'));
+        $this->assertCount(0, $page->query('//*[@id="weekly-bank"]//*[@data-signatures]'));
     }
 
     public function test_the_page_order_on_screen_with_the_warnings_first(): void
