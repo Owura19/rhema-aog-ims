@@ -35,6 +35,7 @@ class Transaction extends Model
     protected $casts = [
         'transaction_date' => 'date',
         'amount'           => 'decimal:2',
+        'weekly_report_excluded' => 'boolean',   // a payment the Weekly Report lists but does not count
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────
