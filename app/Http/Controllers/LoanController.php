@@ -138,7 +138,8 @@ class LoanController extends Controller
 
         return [
             'loan'         => $loan,
-            'types'        => self::TYPES,
+            // "Pledge" is no longer a type for new money; a loan that already counts it keeps the box
+            'types'        => array_values(array_filter(self::TYPES, fn ($t) => $t !== 'Pledge' || in_array('Pledge', $loan?->counted_types ?? [], true))),
             'claimed'      => $this->loans->claimedTypes($loan),
             'liabilities'  => $liabilities,
             'counters'     => $this->counterOptions(),
