@@ -111,14 +111,14 @@
                             @endif
                             <tr>
                                 <td>{{ \Carbon\Carbon::parse($row['date'])->format('D d M Y') }}</td>
-                                <td>{{ $row['description'] ?: '—' }}</td>
+                                <td>{{ $row['description'] ?: '—' }}@if(! ($row['counted'] ?? true)) <span style="font-size:8px; font-weight:bold; color:#92400e;">[Not in totals]</span>@endif</td>
                                 <td>{{ $row['paper_voucher_no'] ?? $row['voucher_no'] ?? '—' }}</td>
                                 <td>{{ $row['giver'] ?: '—' }}</td>
                                 <td class="amt">{{ $money($row['amount']) }}</td>
                             </tr>
                         @endforeach
                         {{-- A body row, so it is not repeated at the foot of every page. --}}
-                        <tr class="total"><td colspan="4">TOTAL</td><td class="amt">{{ $money($line['amount']) }}</td></tr>
+                        <tr class="total"><td colspan="4">{{ \App\Services\WeeklyReport\WeeklyReport::totalLabel($line) }}</td><td class="amt">{{ $money($line['amount']) }}</td></tr>
                     </tbody>
                 </table>
             @endif

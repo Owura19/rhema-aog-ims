@@ -50,7 +50,7 @@ class WeeklyCover
             ->push(config('weekly_report.cover.loan_account_code'))->all();
 
         return collect($report['payments'])->flatMap(fn (array $line) => $line['rows'])
-            ->filter(fn (array $row) => $row['source_type'] === 'loan_repayment' || in_array($row['account_code'], $loanCodes, true))
+            ->filter(fn (array $row) => ($row['counted'] ?? true) && ($row['source_type'] === 'loan_repayment' || in_array($row['account_code'], $loanCodes, true)))
             ->sum(fn (array $row) => (int) round($row['amount'] * 100));
     }
 }

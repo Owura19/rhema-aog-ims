@@ -115,6 +115,8 @@ class WeeklyReport
                     'transaction_id'   => $tx?->id,
                     'journal_entry_id' => $entry->id,
                     'paid_from'        => $net < 0 ? $this->take($payers, -$net) : [],
+                    // A payment Finance has marked to be left out of the totals is still listed, not counted
+                    'counted'          => ! ($net < 0 && $entry->source_type === 'transaction' && $tx?->weekly_report_excluded),
                 ];
             }
         }
@@ -338,11 +340,28 @@ class WeeklyReport
     {
         $rows = collect($rows)->sortBy([['date', 'asc'], ['journal_entry_id', 'asc']])->values();
 
-        $breakdown = ! $split ? [] : $rows->groupBy('account_code')->sortKeys()
+        // Rows not counted are listed with the note but add to nothing: the line stays, at its counted amount
+        $counted = $rows->filter(fn (array $r) => $r['counted'] ?? true)->values();
+        $left = $rows->reject(fn (array $r) => $r['counted'] ?? true);
+
+        $breakdown = ! $split ? [] : $counted->groupBy('account_code')->sortKeys()
             ->map(fn (Collection $of) => ['account_code' => $of[0]['account_code'], 'account_name' => $of[0]['account_name'], 'amount' => $this->cedis($this->total($of->all()))])
             ->values()->all();
 
-        return ['key' => $key, 'label' => $label, 'amount' => $this->cedis($this->total($rows->all())), 'breakdown' => $breakdown, 'rows' => $rows->all()];
+        return [
+            'key' => $key, 'label' => $label, 'amount' => $this->cedis($this->total($counted->all())), 'breakdown' => $breakdown, 'rows' => $rows->all(),
+            'excluded' => ['count' => $left->count(), 'amount' => $this->cedis($this->total($left->all()))],
+        ];
+    }
+
+    /** "TOTAL" of a note, or what it leaves out: "TOTAL (excludes 1 entry of 3,200.00)". */
+    public static function totalLabel(array $line): string
+    {
+        $left = $line['excluded'] ?? ['count' => 0, 'amount' => 0];
+
+        return $left['count'] === 0
+            ? 'TOTAL'
+            : sprintf('TOTAL (excludes %d %s of %s)', $left['count'], $left['count'] === 1 ? 'entry' : 'entries', number_format($left['amount'], 2));
     }
 
     /** Each line with its note number: N1, N2 and so on, from $first. */
