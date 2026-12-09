@@ -121,13 +121,13 @@ class AttendanceReports
      * Active members who attended on an earlier tracked Sunday and not on the latest one, with
      * how many tracked Sundays in a row they have now missed. Most missed first.
      *
-     * @return array{sunday: ?string, rows: list<array>, two_or_more: list<array>, needs: int}
+     * @return array{sunday: ?string, tracked: int, rows: list<array>, two_or_more: list<array>, needs: int}
      */
     public function absentees(): array
     {
         [$tracked, $byMember] = $this->attendance();
         $latest = $tracked->last();
-        $result = ['sunday' => $latest, 'rows' => [], 'two_or_more' => [], 'needs' => max(1, (int) config('attendance.missed_in_a_row'))];
+        $result = ['sunday' => $latest, 'tracked' => $tracked->count(), 'rows' => [], 'two_or_more' => [], 'needs' => max(1, (int) config('attendance.missed_in_a_row'))];
 
         if ($tracked->count() < 2) {
             return $result;   // nobody can have "attended before" the only Sunday

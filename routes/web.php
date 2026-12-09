@@ -103,6 +103,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/attendance/reports/weekly', [AttendanceReportController::class, 'weekly'])->name('attendance.reports.weekly');
         Route::get('/attendance/reports/trend', [AttendanceReportController::class, 'trend'])->name('attendance.reports.trend');
     });
+    // The absentee list carries phone numbers: Pastor, HOD, Cell Leader, Super Admin.
+    Route::middleware('permission:view attendance follow-up')->group(function () {
+        Route::get('/attendance/reports/absentees', [AttendanceReportController::class, 'absentees'])->name('attendance.reports.absentees');
+        Route::get('/attendance/reports/absentees/export', [AttendanceReportController::class, 'absenteesExport'])->name('attendance.reports.absentees.export');
+    });
     Route::middleware('permission:manage attendance')->group(function () {
         Route::post('/attendance/mark', [AttendanceController::class, 'mark'])->name('attendance.mark');
         Route::post('/attendance/bulk-mark', [AttendanceController::class, 'bulkMark'])->name('attendance.bulk-mark');
