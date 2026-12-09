@@ -33,7 +33,8 @@ class AttendanceLog extends Model
 
     public function member()
     {
-        return $this->belongsTo(Member::class);
+        // A member removed from the list keeps their attendance, so the record still has a person.
+        return $this->belongsTo(Member::class)->withTrashed();
     }
 
     public function markedBy()

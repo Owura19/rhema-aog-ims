@@ -68,7 +68,7 @@
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <div class="member-avatar-placeholder">{{ strtoupper(substr($log->member->first_name,0,1)) }}</div>
                                 <div>
-                                    <div style="font-weight:600;">{{ $log->member->full_name }}</div>
+                                    <div style="font-weight:600;">{{ $log->member->full_name }}@if($log->member->trashed()) <span class="badge badge-gray">removed</span>@endif</div>
                                     <div style="font-size:12px; color:#94a3b8;">{{ $log->member->member_id }}</div>
                                 </div>
                             </div>
