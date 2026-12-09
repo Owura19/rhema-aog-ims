@@ -159,7 +159,7 @@
     <div class="card" id="weekly-bank" style="margin-top:20px;">
         <div class="card-body">
             @include('finance.partials.weekly-headings', ['page' => 'bank'])
-            @include('finance.partials.weekly-bank', ['size' => '13px'])
+            @include('finance.partials.weekly-bank', ['size' => '13px', 'signatures' => false])
             <p data-bank-note style="color:#64748b; font-size:12px; margin-top:10px;">Balance is what each account should hold if every week's net is banked. It may differ from the bank statement.</p>
         </div>
     </div>

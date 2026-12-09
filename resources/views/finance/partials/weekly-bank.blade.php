@@ -46,6 +46,7 @@
     </div>
 @endif
 
+@if($signatures ?? true)
 <table data-signatures style="width:100%; border-collapse:collapse; margin-top:30px; font-size:{{ $size }}; font-weight:bold;">
     @foreach(config('weekly_report.bank_page.signatures') as $who)
         <tr>
@@ -54,3 +55,4 @@
         </tr>
     @endforeach
 </table>
+@endif
