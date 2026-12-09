@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayrollSettingsController;
 use App\Http\Controllers\PayrollStaffController;
 use Illuminate\Support\Facades\Route;
@@ -21,11 +22,24 @@ Route::middleware(['no-store'])->group(function () {
         Route::put('/staff/{staff}', [PayrollStaffController::class, 'update'])->whereNumber('staff')->name('staff.update');
         Route::patch('/staff/{staff}/toggle-active', [PayrollStaffController::class, 'toggleActive'])->whereNumber('staff')->name('staff.toggle-active');
 
+        Route::get('/runs', [PayrollRunController::class, 'index'])->name('runs.index');
+        Route::post('/runs', [PayrollRunController::class, 'store'])->name('runs.store');
+        Route::get('/runs/{run}', [PayrollRunController::class, 'show'])->whereNumber('run')->name('runs.show');
+        Route::post('/runs/{run}/regenerate', [PayrollRunController::class, 'regenerate'])->whereNumber('run')->name('runs.regenerate');
+        Route::post('/runs/{run}/lines/{line}/exclude', [PayrollRunController::class, 'exclude'])->whereNumber(['run', 'line'])->name('runs.lines.exclude');
+        Route::post('/runs/{run}/lines/{line}/include', [PayrollRunController::class, 'include'])->whereNumber(['run', 'line'])->name('runs.lines.include');
+        Route::post('/runs/{run}/finalise', [PayrollRunController::class, 'finalise'])->whereNumber('run')->name('runs.finalise');
+
         Route::get('/settings', [PayrollSettingsController::class, 'index'])->name('settings');
         Route::put('/settings/start-month', [PayrollSettingsController::class, 'updateStartMonth'])->name('settings.start-month');
         Route::post('/settings/rates', [PayrollSettingsController::class, 'storeRates'])->name('settings.rates.store');
         Route::delete('/settings/rates/{rateSet}', [PayrollSettingsController::class, 'destroyRates'])->whereNumber('rateSet')->name('settings.rates.destroy');
         Route::post('/settings/bands', [PayrollSettingsController::class, 'storeBands'])->name('settings.bands.store');
         Route::delete('/settings/bands/{bandSet}', [PayrollSettingsController::class, 'destroyBands'])->whereNumber('bandSet')->name('settings.bands.destroy');
+    });
+
+    // Reopening a finalised run: Super Admin only (Kelvin, who holds the payroll permission directly, cannot).
+    Route::middleware(['role:Super Admin', 'permission:manage payroll'])->prefix('payroll')->name('payroll.')->group(function () {
+        Route::post('/runs/{run}/reopen', [PayrollRunController::class, 'reopen'])->whereNumber('run')->name('runs.reopen');
     });
 });
