@@ -34,9 +34,19 @@ class PledgePaymentFinanceEditTest extends TestCase
 
         $group      = Account::create(['code' => '1000', 'name' => 'CURRENT ASSETS', 'type' => 'Asset', 'is_group' => true, 'is_active' => true, 'sort_order' => 1000]);
         $this->cash = Account::create(['code' => '1100', 'name' => 'Cash on Hand', 'type' => 'Asset', 'parent_id' => $group->id, 'is_group' => false, 'is_active' => true, 'sort_order' => 1110]);
+        Account::firstOrCreate(['code' => '4300'], ['name' => 'Harvest Proceeds', 'type' => 'Income', 'is_group' => false, 'is_active' => true, 'sort_order' => 4300]);
         Account::firstOrCreate(['code' => '4700'], ['name' => 'Other Income', 'type' => 'Income', 'is_group' => false, 'is_active' => true, 'sort_order' => 4700]);
 
         $this->member = Member::create(['first_name' => 'Ama', 'last_name' => 'Mensah']);
+    }
+
+    /** What the pledge page saves a payment as. The legacy subclass runs every test on the old type. */
+    protected string $expectedType = 'Harvest';
+
+    /** Hook for the legacy subclass: turn the new record into an old-style one. */
+    protected function afterRecorded(PledgePayment $payment): PledgePayment
+    {
+        return $payment;
     }
 
     private function pledge(string $purpose, array $more = []): Pledge
@@ -47,15 +57,15 @@ class PledgePaymentFinanceEditTest extends TestCase
         ]);
     }
 
-    /** A GHS 200 payment recorded the normal way, which creates its "Pledge" transaction. */
+    /** A GHS 200 payment recorded the normal way, which creates its Harvest transaction. */
     private function payment(Pledge $pledge): PledgePayment
     {
         $this->actingAs($this->admin)->post(route('pledges.payments.store', $pledge), [
             'amount' => '200.00', 'payment_date' => '2026-11-10', 'payment_method' => 'Cash',
         ])->assertSessionHasNoErrors();
 
-        $payment = PledgePayment::sole();
-        $this->assertSame('Pledge', $payment->transaction->type);
+        $payment = $this->afterRecorded(PledgePayment::sole());
+        $this->assertSame($this->expectedType, $payment->transaction->type);
         $this->assertSame(300.0, $pledge->fresh()->balance);
 
         return $payment;
