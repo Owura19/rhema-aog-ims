@@ -4,6 +4,9 @@
 @php
     $names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     $none = $figures['no_records'];
+    // The table's own cell colour and hover background override a row's, so these are set on every cell.
+    $band = 'color:#ffffff; background:#1a3c5e;';
+    $total = 'color:#1e293b; background:#f1f5f9;';
     $cell = fn (int $m, int $pesewas) => in_array($m, $none, true) ? 'No records' : ($pesewas === 0 ? '-' : number_format($pesewas / 100, 2));
 @endphp
 
@@ -50,15 +53,15 @@
                 <tr data-row="unclassified"><td></td><td>Unclassified</td>
                     @foreach(range(1, 12) as $m)<td style="text-align:right;">{{ $cell($m, $figures[$key]['unclassified']['months'][$m]) }}</td>@endforeach
                     <td style="text-align:right;">{{ $cell(0, $figures[$key]['unclassified']['total']) }}</td></tr>
-                <tr data-row="total-{{ $key }}" style="font-weight:700; background:#f1f5f9;"><td></td><td>TOTAL {{ strtoupper($key === 'income' ? 'income' : 'expenditure') }}</td>
-                    @foreach(range(1, 12) as $m)<td style="text-align:right;">{{ $cell($m, $figures[$key]['months'][$m]) }}</td>@endforeach
-                    <td style="text-align:right;">{{ $cell(0, $figures[$key]['total']) }}</td></tr>
+                <tr data-row="total-{{ $key }}" style="font-weight:700;"><td style="{{ $total }}"></td><td style="{{ $total }}">TOTAL {{ strtoupper($key === 'income' ? 'income' : 'expenditure') }}</td>
+                    @foreach(range(1, 12) as $m)<td style="text-align:right; {{ $total }}">{{ $cell($m, $figures[$key]['months'][$m]) }}</td>@endforeach
+                    <td style="text-align:right; {{ $total }}">{{ $cell(0, $figures[$key]['total']) }}</td></tr>
             </tbody>
             @endforeach
             <tbody>
-                <tr data-row="balance" style="font-weight:700; background:#1a3c5e; color:#fff;"><td>C</td><td>BALANCE</td>
-                    @foreach(range(1, 12) as $m)<td style="text-align:right;">{{ $cell($m, $figures['income']['months'][$m] - $figures['expense']['months'][$m]) }}</td>@endforeach
-                    <td style="text-align:right;">{{ $cell(0, $figures['income']['total'] - $figures['expense']['total']) }}</td></tr>
+                <tr data-row="balance" style="font-weight:700;"><td style="{{ $band }}">C</td><td style="{{ $band }}">BALANCE</td>
+                    @foreach(range(1, 12) as $m)<td style="text-align:right; {{ $band }}">{{ $cell($m, $figures['income']['months'][$m] - $figures['expense']['months'][$m]) }}</td>@endforeach
+                    <td style="text-align:right; {{ $band }}">{{ $cell(0, $figures['income']['total'] - $figures['expense']['total']) }}</td></tr>
             </tbody>
         </table>
 

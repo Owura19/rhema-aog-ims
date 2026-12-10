@@ -6,7 +6,6 @@
     <a href="{{ route('finance.reports-hub') }}" style="color:#64748b;text-decoration:none;font-size:13px;"><i class="fas fa-arrow-left"></i> Back to Financial Reports</a>
 </div>
 
-@if(session('success'))<div class="alert alert-success" style="display:block;">{{ session('success') }}</div>@endif
 @if($errors->any())
     <div class="alert alert-danger" style="display:block;" data-errors>
         @foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach
