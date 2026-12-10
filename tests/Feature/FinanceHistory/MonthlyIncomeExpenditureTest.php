@@ -129,6 +129,31 @@ class MonthlyIncomeExpenditureTest extends HistoryTestCase
         $this->assertSame([12000, 7500], [$funeral->first()['months'][1], $funeral->first()['months'][9]]);
     }
 
+    public function test_revival_history_and_live_money_share_one_line_each_on_the_income_and_expense_side(): void
+    {
+        // The workbook spells it two ways: Revival/Retreat/Seminar (income, Others) and Retreat/Revival/Seminar (expense, Others)
+        $csv = $this->csv(
+            ['2026,1,income,Others,Seed Sowing,50.00' => '2026,1,income,Others,Revival/Retreat/Seminar,50.00'],
+            ['2026,2,expense,Others,Retreat/Revival/Seminar,250.00'],
+        );
+        $this->importWorkbook($csv);
+        $this->tx('Other', '4706', '30.00', date: '2026-09-04');                 // live income, Revival/Retreat/Seminars
+        $this->tx('Expense', '5308', '70.00', 'Expense', '2026-09-03');          // live expense, Retreat/Revival/Seminar
+        $f = $this->figures();
+
+        $income = collect($this->row($f['income'], 'A6')['accounts'])->where('name', 'Revival/Retreat/Seminar');
+        $this->assertCount(1, $income, 'one income line, not a history line and a live line');
+        $this->assertSame(['4706', 5000, 3000], [$income->first()['code'], $income->first()['months'][1], $income->first()['months'][9]]);
+
+        $expense = collect($this->row($f['expense'], 'B3')['accounts'])->where('name', 'Retreat/Revival/Seminar');
+        $this->assertCount(1, $expense, 'one expense line, not a history line and a live line');
+        $this->assertSame(['5308', 25000, 7000], [$expense->first()['code'], $expense->first()['months'][2], $expense->first()['months'][9]]);
+
+        // and the other spelling is not a second line on the wrong side
+        $this->assertCount(0, collect($this->row($f['expense'], 'B3')['accounts'])->where('name', 'Revival/Retreat/Seminar'));
+        $this->assertCount(0, collect($this->row($f['income'], 'A6')['accounts'])->where('name', 'Retreat/Revival/Seminar'));
+    }
+
     public function test_other_years_are_all_live_and_untouched_by_the_history(): void
     {
         $this->importWorkbook();

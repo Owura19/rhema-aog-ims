@@ -272,7 +272,8 @@ return [
             '4405' => 'Funeral Dept', '5101' => 'Funeral Dept',
             '4402' => 'Women Ministry', '5105' => 'Women Ministry',
             '5203' => 'Salaries', '5204' => 'SSNIT/2nd Tier/PAYE', '5202' => 'Pension',
-            '4706' => 'Revival/Retreat/Seminar', '5308' => 'Revival/Retreat/Seminar',
+            '4706' => 'Revival/Retreat/Seminar',      // the income name
+            '5308' => 'Retreat/Revival/Seminar',      // the expense name (the chart's and the workbook's own wording)
             '4705' => 'Satellite Churches', '5313' => 'Satellite Churches',
         ],
 
