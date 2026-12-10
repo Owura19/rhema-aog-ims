@@ -169,7 +169,7 @@ class FinanceExcelExportTest extends TestCase
         // Administration first, then Departmentals; Harvest and Project repeat their income lines
         $this->assertSame(['Administration', 'Departmentals', 'Others', 'Harvest Proceeds', 'Project Offering', 'Unclassified', 'TOTAL EXPENDITURE'], array_keys($expense));
         $this->assertSame([
-            'Administration' => 20050, 'Departmentals' => 10000, 'Others' => 31200, 'Harvest Proceeds' => 120050, 'Project Offering' => 70000,
+            'Administration' => 51250, 'Departmentals' => 10000, 'Others' => 0, 'Harvest Proceeds' => 120050, 'Project Offering' => 70000,
             'Unclassified' => 1443, 'TOTAL EXPENDITURE' => 252743,
         ], $year($expense));
 
@@ -251,7 +251,7 @@ class FinanceExcelExportTest extends TestCase
 
         $this->assertSame(['B1', 'B2', 'B3', 'B4', 'B5', 'Unclassified'], array_keys($subtotals));
         $this->assertSame($overall, array_map('array_sum', array_map(null, ...array_values($subtotals))));
-        $this->assertSame([252743, 20050, 10000, 31200, 120050, 70000, 1443], [$overall[12], $subtotals['B1'][12], $subtotals['B2'][12], $subtotals['B3'][12], $subtotals['B4'][12], $subtotals['B5'][12], $subtotals['Unclassified'][12]]);
+        $this->assertSame([252743, 51250, 10000, 0, 120050, 70000, 1443], [$overall[12], $subtotals['B1'][12], $subtotals['B2'][12], $subtotals['B3'][12], $subtotals['B4'][12], $subtotals['B5'][12], $subtotals['Unclassified'][12]]);
 
         $sheet = $this->sheet('EXPENDITURE NOTE');
         $cells = [];
@@ -334,6 +334,37 @@ class FinanceExcelExportTest extends TestCase
         // Seed Sowing is part of Others: the group's 5.00, the seed account found by name (7.00) and the live chart's (9.00)
         $this->assertSame(2100, $rows['Others']);
         $this->assertArrayNotHasKey('Seed Sowing', $rows);
+    }
+
+    public function test_every_expense_account_of_the_chart_lands_on_the_row_the_workbook_puts_it_on(): void
+    {
+        // The live chart's department accounts the seeder lacks (5316 is made in setUp)
+        $this->account('5314', 'Children Ministry', 'Expense', '5100');
+        $this->account('5315', 'Men Ministry', 'Expense', '5100');
+
+        $expected = [
+            'B1' => ['5201', '5202', '5203', '5204', '5205', '5206', '5207', '5208', '5301', '5303', '5304', '5305', '5306', '5307', '5309', '5310', '5311', '5312', '5316'],
+            'B2' => ['5101', '5102', '5103', '5104', '5105', '5106', '5107', '5108', '5109', '5314', '5315'],
+            'B3' => ['5302', '5308', '5313'],
+        ];
+
+        // the lists cover every posting expense account of the chart (5999 is the one account no row lists)
+        $chart = Account::where('type', 'Expense')->where('is_group', false)->where('code', '!=', '5999')->pluck('code')->sort()->values()->all();
+        $this->assertSame($chart, collect($expected)->flatten()->sort()->values()->all(), 'a chart account is missing from the test, or the test names one the chart lacks');
+
+        foreach ($expected as $codes) {
+            foreach ($codes as $code) {
+                $this->tx('Expense', $code, '1.00', 'Expense');
+            }
+        }
+
+        $expense = (new FinanceFigures(2026))->build()['expense'];
+        foreach ($expected as $ref => $codes) {
+            $row = collect($expense['rows'])->firstWhere('ref', $ref);
+            $this->assertSame($codes, collect($row['accounts'])->pluck('code')->sort()->values()->all(), "{$ref} takes exactly these accounts");
+            $this->assertSame(count($codes) * 100, $row['total'], "{$ref} total");
+        }
+        $this->assertSame(0, $expense['unclassified']['total'], 'nothing is left unclassified');
     }
 
     // ── the title and the route ───────────────────────────────

@@ -248,9 +248,11 @@ return [
             ['ref' => 'A6', 'label' => 'Others',                'codes' => ['4700'], 'line' => 'seed_sowing'],
         ],
         'expense' => [
-            ['ref' => 'B1', 'label' => 'Administration', 'codes' => ['5200']],
+            // The workbook's Administration also holds ten accounts that sit under 5300 in the chart (listed here,
+            // so they are taken before B3 does), and Bank Charges, which the workbook has no line for.
+            ['ref' => 'B1', 'label' => 'Administration', 'codes' => ['5200', '5301', '5303', '5304', '5305', '5306', '5307', '5309', '5310', '5311', '5312', '5316']],
             ['ref' => 'B2', 'label' => 'Departmentals',  'codes' => ['5100']],
-            ['ref' => 'B3', 'label' => 'Others',         'codes' => ['5300']],
+            ['ref' => 'B3', 'label' => 'Others',         'codes' => ['5300']],   // what is left: 5302, 5308, 5313
             // Reporting lines only: each month's income line again, never read from payments.
             ['ref' => 'B4', 'label' => 'Harvest Proceeds', 'mirror' => 'A3'],
             ['ref' => 'B5', 'label' => 'Project Offering', 'mirror' => 'A5'],
@@ -265,6 +267,8 @@ return [
 
         /* The workbook's note names for accounts whose own names differ, so history sub-lines and live accounts share a line. */
         'note_names' => [
+            '4104' => 'Bible Studies - Tuesday', '4105' => 'Miracle Service - Friday',
+            '4412' => 'Donation', '5303' => 'Donation', '5208' => 'Entertainment (Official)',
             '4405' => 'Funeral Dept', '5101' => 'Funeral Dept',
             '4402' => 'Women Ministry', '5105' => 'Women Ministry',
             '5203' => 'Salaries', '5204' => 'SSNIT/2nd Tier/PAYE', '5202' => 'Pension',
