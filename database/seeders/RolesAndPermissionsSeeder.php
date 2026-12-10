@@ -45,6 +45,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'create church services',      // create and edit services (delete stays role-gated)
             'manage biometric devices',    // device pages; the connection key and device delete stay Super Admin
 
+            // Finance history
+            'import finance history',      // load the Jan-Jun 2026 workbook figures (Super Admin only)
+
             // Finance
             'view finance',
             'create finance',
