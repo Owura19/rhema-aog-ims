@@ -25,7 +25,7 @@ class FinanceHistoryImporterTest extends HistoryTestCase
         $this->assertSame([], $parsed['errors']);
         $this->assertSame([1, 2], $parsed['months']);
         $this->assertSame([495000, 165000, 330000], [$parsed['income'], $parsed['expense'], $parsed['balance']]);
-        $this->assertSame(16, $parsed['lines']);
+        $this->assertSame(17, $parsed['lines']);
     }
 
     /** @return array<string, array{array<string, string>, array<int, string>, string}> */
@@ -44,6 +44,7 @@ class FinanceHistoryImporterTest extends HistoryTestCase
             'the wrong column count'    => [[], ['2026,3,income,Tithe,10.00'], 'expected 6 columns'],
             'the same row twice'        => [[], ['2026,2,income,Tithe,,5.00'], 'repeats line'],
             'sub-lines that add up to more than the line' => [['2026,1,expense,Administration,Pension,100.00' => '2026,1,expense,Administration,Pension,150.00'], [], 'sub-lines add up to 450.00, which is more than the line (400.00)'],
+            'sub-lines that add up to less than the line' => [['2026,1,expense,Administration,Pension,100.00' => '2026,1,expense,Administration,Pension,90.00'], [], 'sub-lines add up to 390.00, which is less than the line (400.00)'],
             'sub-lines with no line'    => [['2026,2,income,Tithe,,1000.00' => '2026,2,income,Tithe,Tithe Plus,1000.00'], [], 'has sub-lines but no row for the line itself'],
             'a Harvest line that does not mirror' => [['2026,1,expense,Harvest Proceeds,,500.00' => '2026,1,expense,Harvest Proceeds,,400.00'], [], 'must equal A3'],
             'a Project line that is missing' => [['2026,1,expense,Project Offering,,300.00' => '2026,1,expense,Project Offering,,0.00'], [], 'must equal A5'],
@@ -89,8 +90,8 @@ class FinanceHistoryImporterTest extends HistoryTestCase
         $this->assertSame(0, FinanceHistoryLine::count());
 
         $import = $this->importWorkbook();
-        $this->assertSame([16, 495000, 165000, 'active'], [$import->row_count, $import->income_pesewas, $import->expense_pesewas, $import->status]);
-        $this->assertSame(16, FinanceHistoryLine::count());
+        $this->assertSame([17, 495000, 165000, 'active'], [$import->row_count, $import->income_pesewas, $import->expense_pesewas, $import->status]);
+        $this->assertSame(17, FinanceHistoryLine::count());
     }
 
     public function test_re_importing_months_that_are_already_in_is_refused_unless_replace_is_chosen(): void
@@ -103,14 +104,14 @@ class FinanceHistoryImporterTest extends HistoryTestCase
         } catch (ValidationException $e) {
             $this->assertStringContainsString('already imported', $e->errors()['file'][0]);
         }
-        $this->assertSame([1, 16], [FinanceHistoryImport::count(), FinanceHistoryLine::count()]);
+        $this->assertSame([1, 17], [FinanceHistoryImport::count(), FinanceHistoryLine::count()]);
 
         $second = $this->importWorkbook(replace: true, label: 'Corrected workbook');
 
         $this->assertSame('superseded', $first->fresh()->status);
         $this->assertNotNull($first->fresh()->superseded_at);
         $this->assertSame('active', $second->fresh()->status);
-        $this->assertSame(32, FinanceHistoryLine::count(), 'the superseded figures are kept, not deleted');
+        $this->assertSame(34, FinanceHistoryLine::count(), 'the superseded figures are kept, not deleted');
     }
 
     public function test_history_figures_cannot_be_edited_or_deleted(): void
@@ -182,7 +183,7 @@ class FinanceHistoryImporterTest extends HistoryTestCase
         $this->assertSame(0, FinanceHistoryLine::count());
 
         $this->upload('import')->assertRedirect(route('finance.history'));
-        $this->assertSame(16, FinanceHistoryLine::count());
+        $this->assertSame(17, FinanceHistoryLine::count());
     }
 
     public function test_replacing_needs_the_typed_word(): void

@@ -42,6 +42,7 @@ abstract class HistoryTestCase extends TestCase
             '2026,1,expense,Administration,Pension,100.00',
             '2026,1,expense,Departmentals,,200.00',
             '2026,1,expense,Departmentals,Funeral Dept,120.00',
+            '2026,1,expense,Departmentals,Transport (Bus),80.00',
             '2026,1,expense,Harvest Proceeds,,500.00',
             '2026,1,expense,Project Offering,,300.00',
             '2026,2,income,Tithe,,1000.00',

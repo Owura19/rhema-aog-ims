@@ -99,7 +99,11 @@ class MonthlyIncomeExpenditureTest extends HistoryTestCase
         $this->assertSame([10000, 5000], [$others['Satellite Churches']['months'][1], $others['Seed Sowing']['months'][1]]);
 
         $departmentals = collect($this->row($f['expense'], 'B2')['accounts'])->keyBy('name');
-        $this->assertSame([12000, 8000], [$departmentals['Funeral Dept']['months'][1], $departmentals['Not itemised']['months'][1]]);
+        $this->assertSame([12000, 8000], [$departmentals['Funeral Dept']['months'][1], $departmentals['Transport (Bus)']['months'][1]]);
+        $this->assertArrayNotHasKey('Not itemised', $departmentals->all(), 'sub-lines add up exactly, so nothing is left over');
+
+        // a line given with no sub-lines at all is still allowed; its note shows it whole
+        $this->assertSame(['Not itemised'], collect($this->row($f['income'], 'A2')['accounts'])->pluck('name')->all());
 
         foreach (['income', 'expense'] as $side) {
             foreach ($f[$side]['rows'] as $row) {

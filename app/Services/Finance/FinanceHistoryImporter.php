@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
  * Loads historical figures (the Jan to Jun 2026 workbook) from a CSV into finance_history_lines.
  *
  * Columns: year,month,section,line,sub_line,amount. A row with no sub_line is the line's figure for
- * the month; rows with a sub_line break it down and may add up to less than it (never more). This writes ONLY the two
+ * the month; rows with a sub_line break it down and must add up exactly to it. This writes ONLY the two
  * history tables: no transactions, journal entries, loan repayments or balances, ever.
  *
  * parse() checks a file and reports every problem with its line number, without writing anything.
@@ -167,7 +167,7 @@ class FinanceHistoryImporter
 
     // ── internals ─────────────────────────────────────────────
 
-    /** The rules that need the whole file: sub-lines never add up to more than their line, and the mirror lines equal the income lines. */
+    /** The rules that need the whole file: sub-lines add up exactly to their line, and the mirror lines equal the income lines. */
     private function consistency(array $rows): array
     {
         $errors = [];
@@ -186,8 +186,9 @@ class FinanceHistoryImporter
             [$month, $ref] = explode('|', $key);
             if (! isset($line[$key])) {
                 $errors[] = "Month {$month}, {$ref}: has sub-lines but no row for the line itself (leave sub_line empty for it).";
-            } elseif ($sum > $line[$key]) {
-                $errors[] = "Month {$month}, {$ref}: the sub-lines add up to " . $this->cedis($sum) . ', which is more than the line (' . $this->cedis($line[$key]) . '). They may add up to less (the rest shows as "Not itemised"), never to more.';
+            } elseif ($sum !== $line[$key]) {
+                $errors[] = "Month {$month}, {$ref}: the sub-lines add up to " . $this->cedis($sum) . ', which is ' . ($sum > $line[$key] ? 'more' : 'less') . ' than the line (' . $this->cedis($line[$key]) . '). '
+                    . 'When a line has sub-lines for a month they must add up exactly to it: fix the amounts, add the missing sub-line, or give no sub-lines for that line and month.';
             }
         }
 

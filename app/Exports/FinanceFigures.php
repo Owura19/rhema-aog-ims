@@ -258,7 +258,8 @@ class FinanceFigures
             $row['total'] += $pesewas;
         }
 
-        // What the sub-lines do not itemise, so a note always adds up to its row.
+        // A line given with no sub-lines is shown whole as "Not itemised" (the import makes sub-lines add up exactly
+        // to their line, so nothing else is ever left over), so a note always adds up to its row.
         $rest = $this->emptyMonths();
         foreach ($lineMonths as $month => $pesewas) {
             $rest[$month] = $pesewas - $subTotals[$month];

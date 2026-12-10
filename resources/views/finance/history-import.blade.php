@@ -18,7 +18,7 @@
     <div class="card-body">
         <p style="color:#64748b; font-size:13px; margin-bottom:14px;">
             A CSV with the columns <code>year,month,section,line,sub_line,amount</code>. Leave <code>sub_line</code> empty for the line itself;
-            sub-lines may add up to less than it (the rest shows as "Not itemised"), never more. Harvest Proceeds and Project Offering must be the same under income and expenditure.
+            when a line has sub-lines for a month they must add up exactly to it. A line may also have no sub-lines. Harvest Proceeds and Project Offering must be the same under income and expenditure.
             This only stores the figures for the monthly Income &amp; Expenditure report. It creates no transactions, journal entries,
             loan repayments or balances. Type the three totals you expect: the import only goes ahead if the file adds up to them.
         </p>
