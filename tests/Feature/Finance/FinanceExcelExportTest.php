@@ -29,6 +29,10 @@ class FinanceExcelExportTest extends TestCase
         $this->seed(ChartOfAccountsSeeder::class);
         $this->admin = User::factory()->create()->assignRole('Super Admin');
 
+        // These tests put live money in Jan-Mar 2026, which the real config takes from the history import
+        // instead; MonthlyIncomeExpenditureTest covers that. Here the history is off, so every month is live.
+        config(['weekly_report.excel.history' => null]);
+
         // As on the live chart (the seeder is the chart of a new install).
         $this->account('4409', 'House of Praise A/G', 'Income', '4400');
         $this->account('4410', 'Maranatha A/G', 'Income', '4400');
@@ -157,12 +161,17 @@ class FinanceExcelExportTest extends TestCase
         $expense = $this->lines($sheet, 'B   EXPENDITURE', 'TOTAL EXPENDITURE', 'D', 'P');
         $year = fn (array $lines) => array_map(fn (array $figures) => $figures[12], $lines);
 
-        $this->assertSame(['General Offering', 'Tithe', 'Harvest Proceeds', 'Departmental Proceeds', 'Project Offering', 'Seed Sowing', 'Others', 'Unclassified', 'TOTAL INCOME'], array_keys($income));
+        $this->assertSame(['General Offering', 'Tithe', 'Harvest Proceeds', 'Departmental Proceeds', 'Project Offering', 'Others', 'Unclassified', 'TOTAL INCOME'], array_keys($income));
         $this->assertSame([
             'General Offering' => 5000, 'Tithe' => 300000, 'Harvest Proceeds' => 120050, 'Departmental Proceeds' => 6000, 'Project Offering' => 70000,
-            'Seed Sowing' => 2500, 'Others' => 1525, 'Unclassified' => 3833, 'TOTAL INCOME' => 508908,
-        ], $year($income));
-        $this->assertSame(['Department Expenses' => 10000, 'Administration' => 20050, 'Other Expenses' => 31200, 'Unclassified' => 1443, 'TOTAL EXPENDITURE' => 62693], $year($expense));
+            'Others' => 4025, 'Unclassified' => 3833, 'TOTAL INCOME' => 508908,
+        ], $year($income));   // Seed Sowing (25.00) is in Others with the 15.25
+        // Administration first, then Departmentals; Harvest and Project repeat their income lines
+        $this->assertSame(['Administration', 'Departmentals', 'Others', 'Harvest Proceeds', 'Project Offering', 'Unclassified', 'TOTAL EXPENDITURE'], array_keys($expense));
+        $this->assertSame([
+            'Administration' => 20050, 'Departmentals' => 10000, 'Others' => 31200, 'Harvest Proceeds' => 120050, 'Project Offering' => 70000,
+            'Unclassified' => 1443, 'TOTAL EXPENDITURE' => 252743,
+        ], $year($expense));
 
         $this->assertAdds($income, 'TOTAL INCOME', 'IE');
         $this->assertAdds($expense, 'TOTAL EXPENDITURE', 'IE');
@@ -180,10 +189,10 @@ class FinanceExcelExportTest extends TestCase
         $income = $this->lines($sheet, 'A   INCOME', 'TOTAL INCOME', 'C', 'O');
         $expense = $this->lines($sheet, 'B   EXPENDITURE', 'TOTAL EXPENDITURE', 'C', 'O');
 
-        $this->assertSame(['General Offering', 'Tithe', 'Harvest Proceeds', 'Departmental Proceeds', 'Project Offering', 'Seed Sowing', 'Others', 'Unclassified', 'TOTAL INCOME'], array_keys($income));
+        $this->assertSame(['General Offering', 'Tithe', 'Harvest Proceeds', 'Departmental Proceeds', 'Project Offering', 'Others', 'Unclassified', 'TOTAL INCOME'], array_keys($income));
         $this->assertSame(120050, $income['Harvest Proceeds'][12]);
         $this->assertSame(70000, $income['Project Offering'][12]);
-        $this->assertSame(['Department Expenses', 'Administration', 'Other Expenses', 'Unclassified', 'TOTAL EXPENDITURE'], array_keys($expense));
+        $this->assertSame(['Administration', 'Departmentals', 'Others', 'Harvest Proceeds', 'Project Offering', 'Unclassified', 'TOTAL EXPENDITURE'], array_keys($expense));
         $this->assertAdds($income, 'TOTAL INCOME', 'ACTUALS');
         $this->assertAdds($expense, 'TOTAL EXPENDITURE', 'ACTUALS');
 
@@ -216,10 +225,10 @@ class FinanceExcelExportTest extends TestCase
         $this->money();
         [$overall, $subtotals] = $this->subtotals('INCOME NOTE');
 
-        $this->assertSame(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'Unclassified'], array_keys($subtotals));
+        $this->assertSame(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'Unclassified'], array_keys($subtotals));
         $this->assertSame($overall, array_map('array_sum', array_map(null, ...array_values($subtotals))));
         $this->assertSame(508908, $overall[12]);
-        $this->assertSame([120050, 70000, 2500, 3833], [$subtotals['A3'][12], $subtotals['A5'][12], $subtotals['A6'][12], $subtotals['Unclassified'][12]]);
+        $this->assertSame([120050, 70000, 4025, 3833], [$subtotals['A3'][12], $subtotals['A5'][12], $subtotals['A6'][12], $subtotals['Unclassified'][12]]);
 
         // each section names its accounts: harvest has account 4300, the unclassified section what could not be placed
         $sheet = $this->sheet('INCOME NOTE');
@@ -240,9 +249,9 @@ class FinanceExcelExportTest extends TestCase
         $this->money();
         [$overall, $subtotals] = $this->subtotals('EXPENDITURE NOTE');
 
-        $this->assertSame(['B1', 'B2', 'B3', 'Unclassified'], array_keys($subtotals));
+        $this->assertSame(['B1', 'B2', 'B3', 'B4', 'B5', 'Unclassified'], array_keys($subtotals));
         $this->assertSame($overall, array_map('array_sum', array_map(null, ...array_values($subtotals))));
-        $this->assertSame([62693, 10000, 20050, 31200, 1443], [$overall[12], $subtotals['B1'][12], $subtotals['B2'][12], $subtotals['B3'][12], $subtotals['Unclassified'][12]]);
+        $this->assertSame([252743, 20050, 10000, 31200, 120050, 70000, 1443], [$overall[12], $subtotals['B1'][12], $subtotals['B2'][12], $subtotals['B3'][12], $subtotals['B4'][12], $subtotals['B5'][12], $subtotals['Unclassified'][12]]);
 
         $sheet = $this->sheet('EXPENDITURE NOTE');
         $cells = [];
@@ -258,7 +267,9 @@ class FinanceExcelExportTest extends TestCase
     {
         $this->money();
         $income = $this->lines($this->sheet('IE'), 'A   INCOME', 'TOTAL INCOME', 'D', 'P')['TOTAL INCOME'][12];
-        $expense = $this->lines($this->sheet('IE'), 'B   EXPENDITURE', 'TOTAL EXPENDITURE', 'D', 'P')['TOTAL EXPENDITURE'][12];
+        $expenseLines = $this->lines($this->sheet('IE'), 'B   EXPENDITURE', 'TOTAL EXPENDITURE', 'D', 'P');
+        // Harvest and Project are repeated under expenditure as reporting lines; the rest is real expenditure.
+        $expense = $expenseLines['TOTAL EXPENDITURE'][12] - $expenseLines['Harvest Proceeds'][12] - $expenseLines['Project Offering'][12];
 
         $confirmed = Transaction::where('status', 'Confirmed')->whereYear('transaction_date', 2026);
         $this->assertSame($income, $this->num((clone $confirmed)->where('category', 'Income')->sum('amount')));
@@ -320,7 +331,9 @@ class FinanceExcelExportTest extends TestCase
         $this->tx('Seed', '4712', '9.00');         // the live chart's, under Other Income
         $rows = array_column((new FinanceFigures(2026))->build()['income']['rows'], 'total', 'label');
 
-        $this->assertSame(['Others' => 500, 'Seed Sowing' => 1600], ['Others' => $rows['Others'], 'Seed Sowing' => $rows['Seed Sowing']]);
+        // Seed Sowing is part of Others: the group's 5.00, the seed account found by name (7.00) and the live chart's (9.00)
+        $this->assertSame(2100, $rows['Others']);
+        $this->assertArrayNotHasKey('Seed Sowing', $rows);
     }
 
     // ── the title and the route ───────────────────────────────

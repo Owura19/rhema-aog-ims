@@ -65,6 +65,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         'create church services', 'create events', 'create finance', 'create members', 'create visitors',
         'delete events', 'delete finance', 'delete members', 'delete visitors',
         'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
+        'import finance history',
         'manage announcements', 'manage attendance', 'manage biometric devices', 'manage cell groups', 'manage devotions', 'manage non-staff emoluments', 'manage payroll', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
         'moderate community',
         'publish day-born offering',
@@ -103,7 +104,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(self::ALL_PERMISSIONS, Permission::orderBy('name')->pluck('name')->all());
-        $this->assertSame(45, Permission::count());
+        $this->assertSame(46, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
@@ -125,7 +126,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(45, Permission::count());
+        $this->assertSame(46, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
