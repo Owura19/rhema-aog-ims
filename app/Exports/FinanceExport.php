@@ -120,7 +120,8 @@ class FinanceExport
     private function writeFigures($sheet, int $row, string $col, array $months, int $total): string
     {
         foreach (range(1, 12) as $m) {
-            $sheet->setCellValue($col . $row, $this->cedis($months[$m]));
+            // A month with no records at all is said so, never shown as zeros.
+            $sheet->setCellValue($col . $row, in_array($m, $this->figures['no_records'], true) ? 'No records' : $this->cedis($months[$m]));
             $col++;
         }
         $sheet->setCellValue($col . $row, $this->cedis($total));
@@ -253,6 +254,7 @@ class FinanceExport
         $last = $this->monthHeaders($sheet, 6, 'D');
         $this->styleHeader($sheet, 'A6:' . $last . '6');
         $sheet->getRowDimension(6)->setRowHeight(25);
+        $this->sourceRow($sheet, 5, 'D');
 
         $this->sectionHeader($sheet, 7, 'A   INCOME — INFLOWS', '15803d', 'dcfce7', 'P');
         [$row] = $this->writeRows($sheet, 8, $this->figures['income'], 'TOTAL INCOME', 'D', true);
@@ -261,8 +263,43 @@ class FinanceExport
         [$row] = $this->writeRows($sheet, $row + 1, $this->figures['expense'], 'TOTAL EXPENDITURE', 'D', true);
 
         $this->writeBalance($sheet, $row, 'INFLOWS — OUTFLOWS = BALANCE', 'D', '1a3c5e');
+        $this->writeFootnotes($sheet, $row + 2);
 
         $this->setColWidths($sheet, 30);
+    }
+
+    /** Under each month's heading, where its figures come from. */
+    private function sourceRow($sheet, int $row, string $col): void
+    {
+        $sheet->setCellValue('B' . $row, 'Figures from');
+        foreach (range(1, 12) as $m) {
+            $sheet->setCellValue($col . $row, match ($this->figures['sources'][$m]) {
+                'history' => 'History',
+                'none'    => 'No records',
+                default   => 'Ledger',
+            });
+            $col++;
+        }
+        $sheet->getStyle('B' . $row . ':' . $col . $row)->applyFromArray([
+            'font'      => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '64748b']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $sheet->getStyle('B' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+    }
+
+    /** Payments the Weekly Report leaves out of its totals but this statement counts. */
+    private function writeFootnotes($sheet, int $row): void
+    {
+        if (! $this->figures['footnotes']) {
+            return;
+        }
+
+        $sheet->setCellValue('B' . $row, 'Note: counted here, but left out of the Weekly Report totals');
+        $sheet->getStyle('B' . $row)->getFont()->setBold(true);
+        foreach ($this->figures['footnotes'] as $note) {
+            $row++;
+            $sheet->setCellValue('B' . $row, trim("{$note['reference']} · {$note['date']} · {$note['account']} · " . number_format($note['amount'] / 100, 2) . ' ' . ($note['description'] ?? '')));
+        }
     }
 
     // ── NOTES ─────────────────────────────────────────────

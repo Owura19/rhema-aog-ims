@@ -442,9 +442,16 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/opening-balances', [\App\Http\Controllers\OpeningBalanceController::class, 'update'])->name('finance.opening-balances.update');
     });
 
+    // History import (Jan-Jun 2026 workbook figures): Super Admin only, by permission
+    Route::middleware('permission:import finance history')->group(function () {
+        Route::get('/finance-history', [\App\Http\Controllers\FinanceHistoryController::class, 'index'])->name('finance.history');
+        Route::post('/finance-history', [\App\Http\Controllers\FinanceHistoryController::class, 'store'])->name('finance.history.store');
+    });
+
     // Financial Reports
     Route::middleware('permission:view finance')->group(function () {
         Route::get('/financial-reports', [\App\Http\Controllers\FinancialReportController::class, 'hub'])->name('finance.reports-hub');
+        Route::get('/monthly-income-expenditure', [\App\Http\Controllers\MonthlyIncomeExpenditureController::class, 'show'])->name('finance.monthly-ie');
         Route::get('/trial-balance', [\App\Http\Controllers\LedgerReportController::class, 'trialBalance'])->name('finance.trial-balance');
         Route::get('/balance-sheet', [\App\Http\Controllers\LedgerReportController::class, 'balanceSheet'])->name('finance.balance-sheet');
         Route::get('/ledger', [\App\Http\Controllers\LedgerController::class, 'index'])->name('ledger.index');

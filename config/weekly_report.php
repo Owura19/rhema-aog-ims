@@ -244,14 +244,36 @@ return [
             ['ref' => 'A3', 'label' => 'Harvest Proceeds',      'codes' => ['4300']],
             ['ref' => 'A4', 'label' => 'Departmental Proceeds', 'codes' => ['4400']],
             ['ref' => 'A5', 'label' => 'Project Offering',      'codes' => ['4500']],
-            ['ref' => 'A6', 'label' => 'Seed Sowing',           'line' => 'seed_sowing'],
-            ['ref' => 'A7', 'label' => 'Others',                'codes' => ['4700']],
+            // Seed Sowing is part of Others (found by name wherever it sits, as before)
+            ['ref' => 'A6', 'label' => 'Others',                'codes' => ['4700'], 'line' => 'seed_sowing'],
         ],
         'expense' => [
-            ['ref' => 'B1', 'label' => 'Department Expenses', 'codes' => ['5100']],
-            ['ref' => 'B2', 'label' => 'Administration',      'codes' => ['5200']],
-            ['ref' => 'B3', 'label' => 'Other Expenses',      'codes' => ['5300']],
+            ['ref' => 'B1', 'label' => 'Administration', 'codes' => ['5200']],
+            ['ref' => 'B2', 'label' => 'Departmentals',  'codes' => ['5100']],
+            ['ref' => 'B3', 'label' => 'Others',         'codes' => ['5300']],
+            // Reporting lines only: each month's income line again, never read from payments.
+            ['ref' => 'B4', 'label' => 'Harvest Proceeds', 'mirror' => 'A3'],
+            ['ref' => 'B5', 'label' => 'Project Offering', 'mirror' => 'A5'],
         ],
+
+        /*
+         * Jan to Jun 2026 come from the history import (finance_history_lines), not the ledger, which starts
+         * on 2026-08-02. Those months show only what was imported; July has no records anywhere and is
+         * shown as "No records", never as zeros. Set to null to turn the history off.
+         */
+        'history' => ['year' => 2026, 'months' => [1, 2, 3, 4, 5, 6], 'no_records' => [7]],
+
+        /* The workbook's note names for accounts whose own names differ, so history sub-lines and live accounts share a line. */
+        'note_names' => [
+            '4405' => 'Funeral Dept', '5101' => 'Funeral Dept',
+            '4402' => 'Women Ministry', '5105' => 'Women Ministry',
+            '5203' => 'Salaries', '5204' => 'SSNIT/2nd Tier/PAYE', '5202' => 'Pension',
+            '4706' => 'Revival/Retreat/Seminar', '5308' => 'Revival/Retreat/Seminar',
+            '4705' => 'Satellite Churches', '5313' => 'Satellite Churches',
+        ],
+
+        /* Optional allow-list of sub-line names per row ref for the import; a ref with none accepts any name. */
+        'sub_lines' => [],
     ],
 
     'payments' => [

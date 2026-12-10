@@ -24,6 +24,32 @@
     </a>
     @endcan
 
+    <!-- Monthly Income & Expenditure -->
+    <a href="{{ route('finance.monthly-ie') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
+        <div class="card-body">
+            <div class="stat-icon" style="background:#dcfce7; margin-bottom:14px;">
+                <i class="fas fa-table" style="color:#15803d;"></i>
+            </div>
+            <div style="font-weight:700; color:#1e293b; font-size:16px; margin-bottom:6px;">Monthly Income &amp; Expenditure</div>
+            <div style="color:#64748b; font-size:13px; line-height:1.5;">Each line by month for the year: the Jan to Jun history, then the ledger. Download as Excel.</div>
+            <div style="color:#15803d; font-size:13px; font-weight:600; margin-top:14px;">Open report <i class="fas fa-arrow-right" style="font-size:11px;"></i></div>
+        </div>
+    </a>
+
+    <!-- History import -->
+    @can('import finance history')
+    <a href="{{ route('finance.history') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
+        <div class="card-body">
+            <div class="stat-icon" style="background:#e0f2fe; margin-bottom:14px;">
+                <i class="fas fa-file-import" style="color:#0284c7;"></i>
+            </div>
+            <div style="font-weight:700; color:#1e293b; font-size:16px; margin-bottom:6px;">History import</div>
+            <div style="color:#64748b; font-size:13px; line-height:1.5;">Load the Jan to Jun 2026 workbook figures for the monthly report. Touches no transactions or loans.</div>
+            <div style="color:#0284c7; font-size:13px; font-weight:600; margin-top:14px;">Open <i class="fas fa-arrow-right" style="font-size:11px;"></i></div>
+        </div>
+    </a>
+    @endcan
+
     <!-- Opening Balances -->
     @role('Super Admin')
     <a href="{{ route('finance.opening-balances') }}" class="card" style="text-decoration:none; display:block; transition:box-shadow 0.2s;">
