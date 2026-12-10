@@ -42,6 +42,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'view attendance',
             'manage attendance',
             'view attendance follow-up',   // the absentee list, with phone numbers
+            'create church services',      // create and edit services (delete stays role-gated)
+            'manage biometric devices',    // device pages; the connection key and device delete stay Super Admin
 
             // Finance
             'view finance',
@@ -122,6 +124,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view visitors',
             'view attendance',
             'view attendance follow-up',
+            'create church services',
             'view finance',
             'view cell groups',
             'view events',
@@ -150,6 +153,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view attendance',
             'view attendance follow-up',
             'manage attendance',
+            'create church services',
             'view cell groups',
             'manage cell groups',
             'view events',
@@ -230,6 +234,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'record day-born offering',
             'view day-born offering',
             'view weekly report',   // production: migration 2026_12_06_100000_grant_weekly_report_to_office_staff
+            'create church services',     // production: migration 2026_12_10_110000_add_device_and_service_permissions_for_office_staff
+            'manage biometric devices',
         ]);
 
         // Pledge Officer
