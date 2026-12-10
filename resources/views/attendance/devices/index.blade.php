@@ -83,10 +83,12 @@
                 <a href="{{ route('devices.edit', $device) }}" class="btn-primary btn-sm" aria-label="Edit {{ $device->name }}">
                     <i class="fas fa-edit"></i>
                 </a>
+                @role('Super Admin')
                 <form method="POST" action="{{ route('devices.destroy', $device) }}" onsubmit="return confirm('Remove this device?')">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn-danger btn-sm" aria-label="Remove {{ $device->name }}"><i class="fas fa-trash"></i></button>
                 </form>
+                @endrole
             </div>
         </div>
     </div>

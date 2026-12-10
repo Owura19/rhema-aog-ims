@@ -77,15 +77,18 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // ─────────────────────────────────────────────────────────────
-    // CHURCH SERVICES — manage: Super Admin, Pastor, HOD (role-gated)
+    // CHURCH SERVICES — create/edit: 'create church services' (Super Admin, Pastor, HOD, Office Staff)
     // Services are leadership records; marking attendance against them is separate.
+    // Deleting a service also deletes its attendance, so delete stays role-gated.
     // ─────────────────────────────────────────────────────────────
-    Route::middleware('role:Super Admin|Pastor|HOD')->group(function () {
+    Route::middleware('permission:create church services')->group(function () {
         Route::get('/services/create', [ChurchServiceController::class, 'create'])->name('services.create');
         Route::post('/services', [ChurchServiceController::class, 'store'])->name('services.store');
         Route::get('/services/{service}/edit', [ChurchServiceController::class, 'edit'])->name('services.edit');
         Route::put('/services/{service}', [ChurchServiceController::class, 'update'])->name('services.update');
         Route::patch('/services/{service}', [ChurchServiceController::class, 'update']);
+    });
+    Route::middleware('role:Super Admin|Pastor|HOD')->group(function () {
         Route::delete('/services/{service}', [ChurchServiceController::class, 'destroy'])->name('services.destroy');
     });
     // Viewing services — anyone who can manage attendance needs to see them
@@ -118,15 +121,19 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // ─────────────────────────────────────────────────────────────
-    // BIOMETRIC DEVICES — Super Admin only (controls attendance integrity)
+    // BIOMETRIC DEVICES — 'manage biometric devices' (Super Admin, Office Staff).
+    // The connection key actions and deleting a device stay Super Admin only.
     // ─────────────────────────────────────────────────────────────
-    Route::middleware('role:Super Admin')->group(function () {
-        Route::resource('devices', BiometricDeviceController::class);
+    Route::middleware('permission:manage biometric devices')->group(function () {
+        Route::resource('devices', BiometricDeviceController::class)->except(['destroy']);
         Route::post('/devices/{device}/test', [BiometricDeviceController::class, 'testConnection'])->name('devices.test');
-        // Bridge computer: connection key (shown once) and waiting punches
+        Route::post('/devices/{device}/reprocess', [BiometricDeviceController::class, 'reprocess'])->name('devices.reprocess');
+    });
+    Route::middleware('role:Super Admin')->group(function () {
+        Route::delete('/devices/{device}', [BiometricDeviceController::class, 'destroy'])->name('devices.destroy');
+        // Bridge computer: connection key (shown once)
         Route::post('/devices/{device}/key', [BiometricDeviceController::class, 'generateKey'])->name('devices.key.generate');
         Route::delete('/devices/{device}/key', [BiometricDeviceController::class, 'revokeKey'])->name('devices.key.revoke');
-        Route::post('/devices/{device}/reprocess', [BiometricDeviceController::class, 'reprocess'])->name('devices.reprocess');
     });
 
     // ─────────────────────────────────────────────────────────────

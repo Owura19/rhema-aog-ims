@@ -22,7 +22,9 @@
         <i class="fas fa-chart-bar" style="font-size:48px; display:block; margin-bottom:16px;"></i>
         <div style="font-size:16px; font-weight:600; margin-bottom:8px;">No completed services yet</div>
         <div style="margin-bottom:20px;">Complete some services to see attendance reports here.</div>
+        @can('create church services')
         <a href="{{ route('services.create') }}" class="btn-primary"><i class="fas fa-plus"></i> Create Service</a>
+        @endcan
     </div>
 </div>
 @else

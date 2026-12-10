@@ -114,6 +114,7 @@ document.getElementById('copy-key').addEventListener('click', function () {
                 The bridge program on the church PC sends punches to <span style="font-family:monospace;">{{ $bridgeUrl }}</span> using this key.
                 @unless($device->is_active) <strong style="color:#b45309;">The device is inactive: its key is refused until it is active.</strong> @endunless
             </div>
+            @role('Super Admin')
             <div class="toolbar" style="justify-content:flex-start;">
                 <form method="POST" action="{{ route('devices.key.generate', $device) }}"
                       @if($device->has_key) onsubmit="return confirm('Replace the key? The current key stops working at once and the bridge must be given the new one.')" @endif>
@@ -127,6 +128,9 @@ document.getElementById('copy-key').addEventListener('click', function () {
                 </form>
                 @endif
             </div>
+            @else
+            <div style="font-size:12px; color:#94a3b8;">Only a Super Admin can make or revoke the connection key.</div>
+            @endrole
         </div>
     </div>
 </div>

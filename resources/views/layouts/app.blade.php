@@ -469,11 +469,11 @@
         <a href="{{ route('attendance.report') }}" class="sidebar-link {{ request()->routeIs('attendance.report') ? 'active' : '' }}">
             <i class="fas fa-chart-bar"></i> Att. Reports
         </a>
-        @role('Super Admin')
+        @can('manage biometric devices')
         <a href="{{ route('devices.index') }}" class="sidebar-link {{ request()->routeIs('devices.*') ? 'active' : '' }}">
             <i class="fas fa-fingerprint"></i> Biometric Devices
         </a>
-        @endrole
+        @endcan
     </div>
     @endcan
 

@@ -46,9 +46,11 @@
 <div class="card">
     <div class="card-header">
         <div class="card-title"><i class="fas fa-church" style="color:#2563eb; margin-right:8px;"></i>Church Services</div>
+        @can('create church services')
         <a href="{{ route('services.create') }}" class="btn-primary">
             <i class="fas fa-plus"></i> New Service
         </a>
+        @endcan
     </div>
 
     <div style="overflow-x:auto;">
@@ -94,11 +96,15 @@
                     <td>
                         <div style="display:flex; gap:6px;">
                             <a href="{{ route('services.show', $service) }}" class="btn-outline btn-sm" title="View"><i class="fas fa-eye"></i></a>
+                            @can('create church services')
                             <a href="{{ route('services.edit', $service) }}" class="btn-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>
+                            @endcan
+                            @hasanyrole('Super Admin|Pastor|HOD')
                             <form method="POST" action="{{ route('services.destroy', $service) }}" onsubmit="return confirm('Delete this service?')">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn-danger btn-sm"><i class="fas fa-trash"></i></button>
                             </form>
+                            @endhasanyrole
                         </div>
                     </td>
                 </tr>
@@ -107,7 +113,9 @@
                     <td colspan="7" style="text-align:center; padding:60px; color:#94a3b8;">
                         <i class="fas fa-church" style="font-size:48px; display:block; margin-bottom:16px;"></i>
                         <div style="font-size:16px; font-weight:600; margin-bottom:8px;">No services yet</div>
+                        @can('create church services')
                         <a href="{{ route('services.create') }}" class="btn-primary"><i class="fas fa-plus"></i> Create First Service</a>
+                        @endcan
                     </td>
                 </tr>
                 @endforelse

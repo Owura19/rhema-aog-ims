@@ -13,9 +13,11 @@
         <div style="font-size:13px; color:#64748b;">{{ $service->service_date->format('l, F d, Y') }} · {{ \Carbon\Carbon::parse($service->start_time)->format('g:i A') }}</div>
     </div>
     <div style="display:flex; gap:10px;">
+        @can('create church services')
         <a href="{{ route('services.edit', $service) }}" class="btn-primary">
             <i class="fas fa-edit"></i> Edit
         </a>
+        @endcan
     </div>
 </div>
 
