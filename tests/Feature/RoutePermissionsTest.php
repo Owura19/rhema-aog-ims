@@ -38,12 +38,12 @@ class RoutePermissionsTest extends TestCase
             'create events', 'create finance', 'create members', 'create visitors',
             'delete events', 'delete finance', 'delete members', 'delete visitors',
             'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
-            'manage attendance', 'manage cell groups', 'manage pledges', 'manage roles', 'manage settings', 'manage users',
+            'manage attendance', 'manage biometric devices', 'manage cell groups', 'manage pledges', 'manage roles', 'manage settings', 'manage users',
             'view attendance', 'view attendance follow-up', 'view cell groups', 'view events', 'view finance', 'view members', 'view pledges',
             'view reports', 'view visitors', 'view weekly report',
         ],
         self::OFFICE_STAFF => [
-            'create finance', 'create members', 'edit members',
+            'create finance', 'create members', 'edit members', 'manage biometric devices',
             'view attendance', 'view cell groups', 'view finance', 'view members', 'view weekly report',
         ],
         self::PLEDGE_OFFICER => [
@@ -119,18 +119,19 @@ class RoutePermissionsTest extends TestCase
         'finance.opening-balances'        => ['GET', [], [self::SUPER_ADMIN]],
         'finance.opening-balances.update' => ['PUT', [], [self::SUPER_ADMIN]],
 
-        // Biometric devices — Super Admin only (role middleware; incl. the connection key and reprocess actions)
-        'devices.index'        => ['GET',    [],         [self::SUPER_ADMIN]],
-        'devices.create'       => ['GET',    [],         [self::SUPER_ADMIN]],
-        'devices.store'        => ['POST',   [],         [self::SUPER_ADMIN]],
-        'devices.show'         => ['GET',    ['device'], [self::SUPER_ADMIN]],
-        'devices.edit'         => ['GET',    ['device'], [self::SUPER_ADMIN]],
-        'devices.update'       => ['PUT',    ['device'], [self::SUPER_ADMIN]],
+        // Biometric devices — 'manage biometric devices' (Super Admin, Office Staff); the connection key
+        // actions and deleting a device are role-gated to Super Admin only
+        'devices.index'        => ['GET',    [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'devices.create'       => ['GET',    [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'devices.store'        => ['POST',   [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'devices.show'         => ['GET',    ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'devices.edit'         => ['GET',    ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'devices.update'       => ['PUT',    ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'devices.destroy'      => ['DELETE', ['device'], [self::SUPER_ADMIN]],
-        'devices.test'         => ['POST',   ['device'], [self::SUPER_ADMIN]],
+        'devices.test'         => ['POST',   ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'devices.key.generate' => ['POST',   ['device'], [self::SUPER_ADMIN]],
         'devices.key.revoke'   => ['DELETE', ['device'], [self::SUPER_ADMIN]],
-        'devices.reprocess'    => ['POST',   ['device'], [self::SUPER_ADMIN]],
+        'devices.reprocess'    => ['POST',   ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
 
         // SMS log — Super Admin only (texts can contain amounts)
         'sms-log.index' => ['GET', [], [self::SUPER_ADMIN]],

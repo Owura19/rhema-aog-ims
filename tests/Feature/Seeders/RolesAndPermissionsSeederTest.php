@@ -28,12 +28,12 @@ class RolesAndPermissionsSeederTest extends TestCase
     private const EXPECTED = [
         'Super Admin' => self::ALL_PERMISSIONS,
         'Pastor' => [
-            'approve devotions', 'create events', 'edit events', 'manage announcements', 'manage devotions', 'manage sermons', 'moderate community', 'review translations',
+            'approve devotions', 'create church services', 'create events', 'edit events', 'manage announcements', 'manage devotions', 'manage sermons', 'moderate community', 'review translations',
             'view attendance', 'view attendance follow-up', 'view cell groups', 'view devotions', 'view events',
             'view day-born offering', 'view finance', 'view members', 'view reports', 'view sermons', 'view visitors', 'view weekly report',
         ],
         'HOD' => [
-            'create visitors', 'edit visitors', 'manage attendance', 'manage cell groups', 'view attendance', 'view attendance follow-up',
+            'create church services', 'create visitors', 'edit visitors', 'manage attendance', 'manage cell groups', 'view attendance', 'view attendance follow-up',
             'view cell groups', 'view events', 'view members', 'view reports', 'view visitors',
         ],
         'Cell Leader' => [
@@ -53,7 +53,7 @@ class RolesAndPermissionsSeederTest extends TestCase
             'create finance', 'edit finance', 'publish day-born offering', 'record day-born offering', 'view day-born offering', 'view finance', 'view weekly report',
         ],
         'Office Staff' => [
-            'create finance', 'create members', 'edit members', 'manage announcements', 'manage devotions', 'manage sermons', 'view attendance',
+            'create church services', 'create finance', 'create members', 'edit members', 'manage announcements', 'manage biometric devices', 'manage devotions', 'manage sermons', 'view attendance',
             'record day-born offering', 'view cell groups', 'view day-born offering', 'view devotions', 'view finance', 'view members', 'view sermons', 'view weekly report',
         ],
         'Pledge Officer' => ['manage pledges', 'view members', 'view pledges'],
@@ -62,10 +62,10 @@ class RolesAndPermissionsSeederTest extends TestCase
 
     private const ALL_PERMISSIONS = [
         'approve devotions',
-        'create events', 'create finance', 'create members', 'create visitors',
+        'create church services', 'create events', 'create finance', 'create members', 'create visitors',
         'delete events', 'delete finance', 'delete members', 'delete visitors',
         'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
-        'manage announcements', 'manage attendance', 'manage cell groups', 'manage devotions', 'manage non-staff emoluments', 'manage payroll', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
+        'manage announcements', 'manage attendance', 'manage biometric devices', 'manage cell groups', 'manage devotions', 'manage non-staff emoluments', 'manage payroll', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
         'moderate community',
         'publish day-born offering',
         'record day-born offering',
@@ -103,7 +103,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(self::ALL_PERMISSIONS, Permission::orderBy('name')->pluck('name')->all());
-        $this->assertSame(43, Permission::count());
+        $this->assertSame(45, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
@@ -125,7 +125,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(43, Permission::count());
+        $this->assertSame(45, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }

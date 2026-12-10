@@ -222,12 +222,15 @@ class DevicePagesTest extends BiometricTestCase
         $this->actingAs($this->admin)->post(route('devices.reprocess', $device))->assertSessionHas('success', 'No waiting punches.');
     }
 
-    public function test_only_super_admins_can_use_the_device_pages(): void
+    public function test_roles_without_the_device_permission_are_refused_every_device_page(): void
     {
         $device = $this->device();
         $finance = User::factory()->create()->assignRole('Finance Officer');
 
+        $this->actingAs($finance)->get(route('devices.index'))->assertForbidden();
         $this->actingAs($finance)->get(route('devices.show', $device))->assertForbidden();
+        $this->actingAs($finance)->put(route('devices.update', $device), ['name' => 'X'])->assertForbidden();
+        $this->actingAs($finance)->delete(route('devices.destroy', $device))->assertForbidden();
         $this->actingAs($finance)->post(route('devices.key.generate', $device))->assertForbidden();
         $this->actingAs($finance)->delete(route('devices.key.revoke', $device))->assertForbidden();
         $this->actingAs($finance)->post(route('devices.reprocess', $device))->assertForbidden();
