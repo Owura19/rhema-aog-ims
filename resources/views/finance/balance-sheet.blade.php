@@ -76,6 +76,15 @@
                     <td style="padding:7px 0;font-size:13.5px;color:#475569;">{{ $row->account->name }}</td>
                     <td style="padding:7px 0;text-align:right;font-size:13.5px;font-weight:600;">GHS {{ number_format($row->balance, 2) }}</td>
                 </tr>
+                @if($historySurplus !== null && $row->account->code === '3200')
+                <tr class="history-memo">
+                    <td style="padding:0 0 7px 22px;font-size:12px;font-style:italic;color:#94a3b8;">of which: Jan-Jun 2026 surplus, per half-year report (history)</td>
+                    <td style="padding:0 0 7px 0;text-align:right;font-size:12px;font-style:italic;color:#94a3b8;">GHS {{ number_format($historySurplus / 100, 2) }}</td>
+                </tr>
+                <tr class="history-memo-note">
+                    <td colspan="2" style="padding:0 0 9px 22px;font-size:11px;color:#94a3b8;">Memo only. Taken from the imported half-year report (Jan-Jun 2026, July not covered). No entry has been made and no total on this page changes.</td>
+                </tr>
+                @endif
                 @endforeach
                 <tr>
                     <td style="padding:7px 0;font-size:13.5px;color:#475569;">Current Period Surplus / (Deficit)</td>

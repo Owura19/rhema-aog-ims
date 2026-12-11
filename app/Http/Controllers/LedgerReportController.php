@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
+use App\Models\JournalEntry;
 use App\Models\JournalLine;
+use App\Services\Finance\FinanceHistorySurplus;
+use App\Services\OpeningBalances;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -113,10 +116,18 @@ class LedgerReportController extends Controller
 
         $balanced = round($totalAssets, 2) === round($totalLiabilities + $totalEquity, 2);
 
+        // Memo only (never added into any total above): the imported Jan to Jun 2026 surplus, shown under
+        // Opening Balance Equity once an opening balance entry is dated on or before the as-of date.
+        $historySurplus = null;
+        if ($equity->contains(fn ($r) => $r->account->code === '3200')
+            && JournalEntry::where('source_type', OpeningBalances::SOURCE)->whereDate('entry_date', '<=', $asOf)->exists()) {
+            $historySurplus = app(FinanceHistorySurplus::class)->pesewas();
+        }
+
         return view('finance.balance-sheet', compact(
             'assets', 'liabilities', 'equity',
             'totalAssets', 'totalLiabilities', 'totalEquity',
-            'surplus', 'balanced', 'asOf'
+            'surplus', 'balanced', 'asOf', 'historySurplus'
         ));
     }
 }
