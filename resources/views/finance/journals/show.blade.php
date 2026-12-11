@@ -30,7 +30,7 @@
             </div>
             <div>
                 <div style="font-size:12px;color:#94a3b8;">Source</div>
-                <div style="font-weight:600;">{{ ucfirst($journal->source_type ?? 'system') }}</div>
+                <div style="font-weight:600;">{{ $journal->source_label }}</div>
             </div>
             <div style="grid-column:span 2;">
                 <div style="font-size:12px;color:#94a3b8;">Description</div>

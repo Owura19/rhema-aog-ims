@@ -40,6 +40,16 @@ class JournalEntry extends Model
         return (float) $this->lines->sum('credit');
     }
 
+    /** A readable name for where the entry came from. */
+    public function getSourceLabelAttribute(): string
+    {
+        return match ($this->source_type) {
+            \App\Services\Finance\HistoryReclass::SOURCE   => 'History reclassification',
+            \App\Services\Finance\HistoryReclass::REVERSAL => 'History reclassification (reversal)',
+            default => ucfirst($this->source_type ?? 'system'),
+        };
+    }
+
     public function getIsBalancedAttribute(): bool
     {
         return round($this->total_debit, 2) === round($this->total_credit, 2);

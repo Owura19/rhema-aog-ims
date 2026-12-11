@@ -44,7 +44,7 @@
                         @elseif($entry->source_type === 'transaction')
                             <span class="badge badge-gray">Transaction</span>
                         @else
-                            <span class="badge badge-gray">{{ ucfirst($entry->source_type ?? 'system') }}</span>
+                            <span class="badge badge-gray">{{ $entry->source_label }}</span>
                         @endif
                     </td>
                     <td style="text-align:right;font-weight:600;">{{ number_format($entry->total_debit, 2) }}</td>
