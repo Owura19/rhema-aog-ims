@@ -215,7 +215,7 @@ class HistoryReclassTest extends HistoryTestCase
         $entry = JournalEntry::where('source_type', HistoryReclass::SOURCE)->sole();
         $types = Account::whereIn('id', $entry->lines->pluck('account_id'))->pluck('type')->unique()->all();
         $this->assertSame(['Equity'], $types);
-        
+        $this->assertSame(0, Transaction::where('amount', 3300)->count());
     }
 
     // ── refusals ─────────────────────────────────────────────
@@ -236,7 +236,7 @@ class HistoryReclassTest extends HistoryTestCase
         $count = $this->entries();
 
         foreach (['3,300.01', '3299.99', '330000', 'abc', ''] as $typed) {
-            $this->postReclass($typed)->assertSessionHasErrors();
+            $this->postReclass($typed)->assertSessionHasErrors('amount');
         }
         $this->assertSame($count, $this->entries());
         $this->assertNull(app(HistoryReclass::class)->active());
