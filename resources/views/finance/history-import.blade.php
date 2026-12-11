@@ -53,6 +53,62 @@
 </div>
 @endif
 
+@php $g = fn (int $pesewas) => 'GHS ' . number_format($pesewas / 100, 2); @endphp
+<div class="card" style="max-width:900px; margin-bottom:20px;" id="reclass">
+    <div class="card-header"><div class="card-title"><i class="fas fa-right-left" style="color:#7c3aed;margin-right:8px;"></i>Reclassify the Jan–Jun 2026 surplus (Balance Sheet)</div></div>
+    <div class="card-body" style="font-size:13px;">
+        <p style="color:#64748b; margin-bottom:12px;">
+            Posts ONE journal entry inside equity: Debit 3200 Opening Balance Equity, Credit 3100 Accumulated Fund. Assets, liabilities, total equity and
+            Current Period Surplus do not change. No income or expense is posted, no cash moves, and the loan is not touched. Nothing is posted until you press the button.
+        </p>
+
+        @if($reclass['active'])
+            <div style="margin-bottom:10px;">
+                <strong>Posted:</strong> {{ $reclass['active']->reference }} dated {{ $reclass['active']->entry_date->format('d M Y') }} ·
+                {{ $g($reclass['posted']) }} moved from 3200 Opening Balance Equity to 3100 Accumulated Fund.
+            </div>
+            @if($reclass['differs'])
+                <div class="alert alert-warning" style="display:block; margin-bottom:10px;" data-reclass-warning>
+                    The history figures have changed since this was posted: they now give {{ $g($reclass['current']) }}, but the posted entry stays at {{ $g($reclass['posted']) }}.
+                    Nothing was changed. If the posted amount is wrong, reverse it below and post again.
+                </div>
+            @endif
+            <form method="POST" action="{{ route('finance.history.reclass.reverse') }}" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+                @csrf
+                <div>
+                    <label class="form-label" for="reverse_amount">Type the posted amount to reverse it (GHS)</label>
+                    <input type="text" name="amount" id="reverse_amount" class="form-control" autocomplete="off" required>
+                </div>
+                <button type="submit" class="btn-outline">Reverse the entry</button>
+            </form>
+            <p style="color:#94a3b8; font-size:12px; margin-top:8px;">A reversal posts the opposite entry dated today. Both entries stay in the journal; nothing is deleted.</p>
+        @else
+            @if($reclass['problem'])
+                <div style="color:#b45309;">{{ $reclass['problem'] }}</div>
+            @else
+                <table style="width:100%; max-width:640px; margin-bottom:10px;">
+                    <tr style="color:#94a3b8; font-size:12px;"><td></td><td style="text-align:right;">Now</td><td style="text-align:right;">After posting</td></tr>
+                    <tr><td>3200 Opening Balance Equity</td><td style="text-align:right;">{{ $g($reclass['before']['3200']) }}</td><td style="text-align:right;">{{ $g($reclass['after']['3200']) }}</td></tr>
+                    <tr><td>3100 Accumulated Fund</td><td style="text-align:right;">{{ $g($reclass['before']['3100']) }}</td><td style="text-align:right;">{{ $g($reclass['after']['3100']) }}</td></tr>
+                </table>
+                <div style="margin-bottom:10px;">
+                    Amount: <strong>{{ $g($reclass['current']) }}</strong> (the imported Jan–Jun 2026 surplus) · Entry date:
+                    <strong>{{ \Carbon\Carbon::parse($reclass['date'])->format('d M Y') }}</strong> (the date of the opening balances)
+                </div>
+                <form method="POST" action="{{ route('finance.history.reclass') }}" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+                    @csrf
+                    <div>
+                        <label class="form-label" for="reclass_amount">Type the amount to confirm (GHS)</label>
+                        <input type="text" name="amount" id="reclass_amount" class="form-control" autocomplete="off" required>
+                    </div>
+                    <button type="submit" class="btn-primary">Post the entry</button>
+                </form>
+                <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Only one entry can be posted. To correct it, reverse it and post again.</p>
+            @endif
+        @endif
+    </div>
+</div>
+
 <div class="card" style="max-width:900px;">
     <div class="card-header"><div class="card-title">Imports so far</div></div>
     <div class="card-body">

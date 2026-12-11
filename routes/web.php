@@ -446,6 +446,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:import finance history')->group(function () {
         Route::get('/finance-history', [\App\Http\Controllers\FinanceHistoryController::class, 'index'])->name('finance.history');
         Route::post('/finance-history', [\App\Http\Controllers\FinanceHistoryController::class, 'store'])->name('finance.history.store');
+        Route::post('/finance-history/reclass', [\App\Http\Controllers\FinanceHistoryController::class, 'reclass'])->name('finance.history.reclass');
+        Route::post('/finance-history/reclass/reverse', [\App\Http\Controllers\FinanceHistoryController::class, 'reclassReverse'])->name('finance.history.reclass.reverse');
     });
 
     // Financial Reports

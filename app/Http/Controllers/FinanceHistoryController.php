@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\FinanceHistoryImport;
 use App\Services\Finance\FinanceHistoryImporter;
+use App\Services\Finance\HistoryReclass;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -12,7 +13,36 @@ class FinanceHistoryController extends Controller
 {
     public function index()
     {
-        return view('finance.history-import', ['imports' => FinanceHistoryImport::with('importer')->orderByDesc('id')->get(), 'check' => null]);
+        return view('finance.history-import', ['imports' => FinanceHistoryImport::with('importer')->orderByDesc('id')->get(), 'check' => null,
+            'reclass' => app(HistoryReclass::class)->preview()]);
+    }
+
+    /** Posts the one reclassification entry (Dr 3200 / Cr 3100), only when the typed amount equals the imported surplus. */
+    public function reclass(Request $request, HistoryReclass $reclass)
+    {
+        $request->validate(['amount' => ['required', 'string', 'max:30']]);
+
+        try {
+            $entry = $reclass->post((string) $request->input('amount'));
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return redirect()->route('finance.history')->with('success', "Posted {$entry->reference}: the Jan-Jun 2026 surplus moved from 3200 Opening Balance Equity to 3100 Accumulated Fund. No total changed.");
+    }
+
+    /** Posts the opposite entry; the original stays in the journal. */
+    public function reclassReverse(Request $request, HistoryReclass $reclass)
+    {
+        $request->validate(['amount' => ['required', 'string', 'max:30']]);
+
+        try {
+            $entry = $reclass->reverse((string) $request->input('amount'));
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return redirect()->route('finance.history')->with('success', "Posted {$entry->reference}: the reclassification is reversed. Both entries stay in the journal.");
     }
 
     /** "Check" reads the file and shows what it adds up to; "Import" writes it, only when the typed totals match. */
@@ -35,7 +65,7 @@ class FinanceHistoryController extends Controller
         }
 
         if ($request->input('action') !== 'import') {
-            return view('finance.history-import', ['imports' => FinanceHistoryImport::with('importer')->orderByDesc('id')->get(), 'check' => $parsed + ['expected' => $expected,
+            return view('finance.history-import', ['imports' => FinanceHistoryImport::with('importer')->orderByDesc('id')->get(), 'reclass' => app(HistoryReclass::class)->preview(), 'check' => $parsed + ['expected' => $expected,
                 'mismatch' => $parsed['errors'] ? [] : $importer->reconcile($parsed, $expected)]]);
         }
 

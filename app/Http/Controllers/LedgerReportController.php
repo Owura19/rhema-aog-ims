@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Services\Finance\FinanceHistorySurplus;
+use App\Services\Finance\HistoryReclass;
 use App\Services\OpeningBalances;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -120,7 +121,9 @@ class LedgerReportController extends Controller
         // Opening Balance Equity once an opening balance entry is dated on or before the as-of date.
         $historySurplus = null;
         if ($equity->contains(fn ($r) => $r->account->code === '3200')
-            && JournalEntry::where('source_type', OpeningBalances::SOURCE)->whereDate('entry_date', '<=', $asOf)->exists()) {
+            && JournalEntry::where('source_type', OpeningBalances::SOURCE)->whereDate('entry_date', '<=', $asOf)->exists()
+            // once the surplus is posted into 3100 it is a real row: the memo would show it twice
+            && app(HistoryReclass::class)->movedBy($asOf) === 0) {
             $historySurplus = app(FinanceHistorySurplus::class)->pesewas();
         }
 
