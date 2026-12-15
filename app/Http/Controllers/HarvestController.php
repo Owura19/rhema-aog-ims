@@ -69,14 +69,10 @@ class HarvestController extends Controller
     // ── DASHBOARD ───────────────────────────────────────────────
     public function show(Harvest $harvest)
     {
-        // All harvest pledges with their pledger + payment totals
-        $pledges = $harvest->pledges()
-            ->with(['member', 'payments'])
-            ->where('status', '!=', 'Cancelled')
-            ->orderByDesc('amount_pledged')
-            ->get();
+        // The same rows and totals the PDF and Excel exports use.
+        $list = \App\Services\Harvest\HarvestPledgerList::for($harvest);
 
-        return view('harvests.show', compact('harvest', 'pledges'));
+        return view('harvests.show', compact('harvest', 'list'));
     }
 
     // ── DELETE ──────────────────────────────────────────────────

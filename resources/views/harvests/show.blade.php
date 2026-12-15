@@ -14,6 +14,7 @@
     @endcan
 </div>
 
+@php $totals = $list->campaignTotals(); @endphp
 <!-- Top stats -->
 <div class="stat-grid" style="margin-bottom:20px;">
     <div class="stat-card">
@@ -21,7 +22,7 @@
             <i class="fas fa-bullseye" style="color:#7c3aed;"></i>
         </div>
         <div>
-            <div class="stat-value stat-money">@cedis($harvest->target_amount)</div>
+            <div class="stat-value stat-money">@cedis($totals['target'])</div>
             <div class="stat-label">Target</div>
         </div>
     </div>
@@ -30,7 +31,7 @@
             <i class="fas fa-hand-holding-heart" style="color:#2563eb;"></i>
         </div>
         <div>
-            <div class="stat-value stat-money">@cedis($harvest->total_pledged)</div>
+            <div class="stat-value stat-money">@cedis($totals['pledged'])</div>
             <div class="stat-label">Total Pledged</div>
         </div>
     </div>
@@ -39,7 +40,7 @@
             <i class="fas fa-check-circle" style="color:#16a34a;"></i>
         </div>
         <div>
-            <div class="stat-value stat-money">@cedis($harvest->total_paid)</div>
+            <div class="stat-value stat-money">@cedis($totals['collected'])</div>
             <div class="stat-label">Collected</div>
         </div>
     </div>
@@ -48,7 +49,7 @@
             <i class="fas fa-hourglass-half" style="color:#ca8a04;"></i>
         </div>
         <div>
-            <div class="stat-value stat-money">@cedis($harvest->outstanding)</div>
+            <div class="stat-value stat-money">@cedis($totals['outstanding'])</div>
             <div class="stat-label">Outstanding</div>
         </div>
     </div>
@@ -99,7 +100,7 @@
 <!-- Pledgers list -->
 <div class="card">
     <div class="card-header">
-        <div class="card-title"><i class="fas fa-users" style="color:#2563eb; margin-right:8px;"></i>Harvest Pledgers ({{ $harvest->pledgers_count }})</div>
+        <div class="card-title"><i class="fas fa-users" style="color:#2563eb; margin-right:8px;"></i>Harvest Pledgers ({{ $list->everyone()->count() }})</div>
         @can('manage pledges')
         <a href="{{ route('pledges.create') }}" class="btn-primary btn-sm"><i class="fas fa-plus"></i> Add Pledge</a>
         @endcan
@@ -120,27 +121,28 @@
                 </tr>
             </thead>
             <tbody id="harvestPledgesBody">
-                @forelse($pledges as $pledge)
-                <tr class="pledge-row" data-search="{{ strtolower($pledge->pledger_label . ' ' . $pledge->reference) }}">
+                @forelse($list->rows() as $row)
+                @php $pledge = $row['pledge']; @endphp
+                <tr class="pledge-row" data-search="{{ strtolower($row['name'] . ' ' . $row['reference']) }}">
                     <td>
                         @can('view pledges')
-                        <a href="{{ route('pledges.show', $pledge) }}" style="font-weight:600; color:#2563eb; text-decoration:none;">{{ $pledge->pledger_label }}</a>
+                        <a href="{{ route('pledges.show', $pledge) }}" style="font-weight:600; color:#2563eb; text-decoration:none;">{{ $row['name'] }}</a>
                         @else
-                        <span style="font-weight:600; color:#374151;">{{ $pledge->pledger_label }}</span>
+                        <span style="font-weight:600; color:#374151;">{{ $row['name'] }}</span>
                         @endcan
-                        <div style="font-size:11px; color:#94a3b8;">{{ $pledge->reference }}</div>
+                        <div style="font-size:11px; color:#94a3b8;">{{ $row['reference'] }}</div>
                     </td>
-                    <td style="text-align:right;">{{ number_format($pledge->amount_pledged, 2) }}</td>
-                    <td style="text-align:right; color:#16a34a;">{{ number_format($pledge->total_paid, 2) }}</td>
-                    <td style="text-align:right; color:{{ $pledge->balance > 0 ? '#dc2626' : '#64748b' }};">{{ number_format($pledge->balance, 2) }}</td>
+                    <td style="text-align:right;">{{ number_format($row['pledged'], 2) }}</td>
+                    <td style="text-align:right; color:#16a34a;">{{ number_format($row['paid'], 2) }}</td>
+                    <td style="text-align:right; color:{{ $row['balance'] > 0 ? '#dc2626' : '#64748b' }};">{{ number_format($row['balance'], 2) }}</td>
                     <td>
                         <div style="background:#f1f5f9; border-radius:20px; height:8px; overflow:hidden;">
-                            <div style="background:#16a34a; height:8px; width:{{ $pledge->progress_percent }}%;"></div>
+                            <div style="background:#16a34a; height:8px; width:{{ $row['percent'] }}%;"></div>
                         </div>
-                        <div style="font-size:11px; color:#94a3b8; margin-top:2px;">{{ $pledge->progress_percent }}%</div>
+                        <div style="font-size:11px; color:#94a3b8; margin-top:2px;">{{ $row['percent'] }}%</div>
                     </td>
                     <td>
-                        @if($pledge->status === 'Fulfilled')
+                        @if($row['status'] === 'Fulfilled')
                             <span class="badge badge-success">Fulfilled</span>
                         @else
                             <span class="badge badge-info">Active</span>
