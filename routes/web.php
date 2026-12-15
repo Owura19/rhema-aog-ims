@@ -549,6 +549,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view finance|view pledges')->group(function () {
         Route::get('/harvests', [\App\Http\Controllers\HarvestController::class, 'index'])->name('harvests.index');
         Route::get('/harvests/{harvest}', [\App\Http\Controllers\HarvestController::class, 'show'])->name('harvests.show');
+        Route::get('/harvests/{harvest}/export/xlsx', [\App\Http\Controllers\HarvestExportController::class, 'excel'])->whereNumber('harvest')->name('harvests.export.xlsx');
     });
 
     // Payroll and non-staff emoluments (own file: permission 'manage payroll' / 'manage non-staff emoluments').

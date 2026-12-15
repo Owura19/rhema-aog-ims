@@ -101,6 +101,9 @@
 <div class="card">
     <div class="card-header">
         <div class="card-title"><i class="fas fa-users" style="color:#2563eb; margin-right:8px;"></i>Harvest Pledgers ({{ $list->everyone()->count() }})</div>
+        <div class="toolbar">
+            <a href="{{ route('harvests.export.xlsx', $harvest) }}" class="btn-outline btn-sm" data-export><i class="fas fa-file-excel"></i> Export Excel</a>
+        </div>
         @can('manage pledges')
         <a href="{{ route('pledges.create') }}" class="btn-primary btn-sm"><i class="fas fa-plus"></i> Add Pledge</a>
         @endcan
@@ -164,6 +167,12 @@
 <script>
 function filterHarvestPledges() {
     const term = document.getElementById('pledgeSearchBox').value.toLowerCase();
+    // The exports follow the search: carry the typed words in the download links.
+    document.querySelectorAll('a[data-export]').forEach(function (a) {
+        const url = new URL(a.href, window.location.origin);
+        if (term.trim() === '') { url.searchParams.delete('q'); } else { url.searchParams.set('q', term.trim().slice(0, 100)); }
+        a.href = url.toString();
+    });
     document.querySelectorAll('#harvestPledgesBody .pledge-row').forEach(function (row) {
         row.style.display = row.getAttribute('data-search').includes(term) ? '' : 'none';
     });
