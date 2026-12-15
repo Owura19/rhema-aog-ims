@@ -102,12 +102,16 @@
     <div class="card-header">
         <div class="card-title"><i class="fas fa-users" style="color:#2563eb; margin-right:8px;"></i>Harvest Pledgers ({{ $list->everyone()->count() }})</div>
         <div class="toolbar">
+            <a href="{{ route('harvests.export.pdf', $harvest) }}" class="btn-outline btn-sm" data-export><i class="fas fa-file-pdf"></i> Export PDF</a>
             <a href="{{ route('harvests.export.xlsx', $harvest) }}" class="btn-outline btn-sm" data-export><i class="fas fa-file-excel"></i> Export Excel</a>
         </div>
         @can('manage pledges')
         <a href="{{ route('pledges.create') }}" class="btn-primary btn-sm"><i class="fas fa-plus"></i> Add Pledge</a>
         @endcan
     </div>
+    @error('pdf')
+    <div style="margin-bottom:14px; padding:10px 14px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; font-size:13px;">{{ $message }}</div>
+    @enderror
     <div style="margin-bottom:14px;">
         <input type="text" id="pledgeSearchBox" onkeyup="filterHarvestPledges()" class="form-control" placeholder="Search by name or reference..." style="max-width:320px;">
     </div>
