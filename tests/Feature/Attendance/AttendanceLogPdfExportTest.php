@@ -136,6 +136,6 @@ class AttendanceLogPdfExportTest extends TestCase
     public function test_the_button_carries_the_applied_filters(): void
     {
         $this->get(route('attendance.index', ['status' => 'Late']))
-            ->assertSee('href="' . e(route('attendance.export.pdf', ['status' => 'Late'])) . '"', false);
+            ->assertSee('href="' . e(route('attendance.export.pdf', ['status' => ['Late']])) . '"', false);
     }
 }

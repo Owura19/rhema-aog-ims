@@ -5,6 +5,9 @@
 @section('content')
 
 <style>
+    .att-statuses { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; flex-basis: 100%; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .att-statuses legend { float: left; margin-right: 16px; padding: 0; font-size: 13px; color: #64748b; }
+    .att-statuses label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: #374151; cursor: pointer; }
     .att-phone-inline { display: none; }
     .att-phone-link { color: #2563eb; text-decoration: none; white-space: nowrap; }
     @media (max-width: 768px) {
@@ -54,12 +57,15 @@
                     </option>
                 @endforeach
             </select>
-            <select name="status" class="form-control" style="width:150px;">
-                <option value="">All Statuses</option>
-                @foreach(['Present','Late','Absent','Excused'] as $status)
-                    <option value="{{ $status }}" {{ request('status') == $status ? 'selected' : '' }}>{{ $status }}</option>
+            <fieldset class="att-statuses">
+                <legend>Statuses (none ticked = all records)</legend>
+                @foreach(\App\Services\Attendance\AttendanceLogList::statusOptions() as $value => $label)
+                <label>
+                    <input type="checkbox" name="status[]" value="{{ $value }}" @checked(in_array($value, $list->filters()['status'] ?? [], true))>
+                    {{ $label }}
+                </label>
                 @endforeach
-            </select>
+            </fieldset>
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#64748b;">
                 From
                 <input type="date" name="from" value="{{ $list->filters()['from'] ?? '' }}" class="form-control" style="width:160px;">

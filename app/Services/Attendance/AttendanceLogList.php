@@ -17,7 +17,10 @@ class AttendanceLogList
     /** The columns of the exports: a row number, then the values of one row(). */
     public const COLUMNS = ['#', 'Member name', 'Member ID', 'Phone', 'Service', 'Service date', 'Status', 'Check-in time', 'Method'];
 
-    /** @param array<string, string> $filters only the filters that are applied */
+    /** The statuses an attendance record can have, in the order they are offered and named. */
+    public const RECORD_STATUSES = ['Present', 'Late', 'Absent', 'Excused'];
+
+    /** @param array<string, string|list<string>> $filters only the filters that are applied */
     private function __construct(private readonly array $filters, private readonly ?string $error)
     {
     }
@@ -26,16 +29,34 @@ class AttendanceLogList
     public static function from(array $input): self
     {
         $filters = [];
-        foreach (['service_id', 'member_id', 'status'] as $key) {
+        foreach (['service_id', 'member_id'] as $key) {
             $value = $input[$key] ?? null;
             if (is_scalar($value) && trim((string) $value) !== '') {
                 $filters[$key] = trim((string) $value);
             }
         }
 
-        // Optional service dates, both ends included. A date that cannot be used is an error,
-        // never a filter that is quietly dropped: that would list, and export, too much.
+        // A status or date that cannot be used is an error, never a filter that is quietly
+        // dropped: that would list, and export, too much.
         $error = null;
+
+        // Any number of statuses: ?status[]=Present&status[]=Late. A plain ?status=Late is one of them.
+        $asked = [];
+        foreach ((array) ($input['status'] ?? []) as $value) {
+            if ($value === null || (is_string($value) && trim($value) === '')) {
+                continue;
+            }
+            if (is_string($value) && in_array(trim($value), self::statuses(), true)) {
+                $asked[] = trim($value);
+            } else {
+                $error ??= 'One of the statuses asked for does not exist.';
+            }
+        }
+        if ($asked !== []) {
+            $filters['status'] = array_values(array_intersect(self::statuses(), $asked));
+        }
+
+        // Optional service dates, both ends included.
         foreach (['from' => 'From', 'to' => 'To'] as $key => $label) {
             $value = $input[$key] ?? null;
             if ($value === null || $value === '') {
@@ -54,7 +75,19 @@ class AttendanceLogList
         return new self($filters, $error);
     }
 
-    /** What is wrong with the dates asked for, or null. While set, the query finds nothing. */
+    /** @return array<string, string> every status that can be ticked: value in the URL => label */
+    public static function statusOptions(): array
+    {
+        return array_combine(self::RECORD_STATUSES, self::RECORD_STATUSES);
+    }
+
+    /** @return list<string> */
+    private static function statuses(): array
+    {
+        return array_keys(self::statusOptions());
+    }
+
+    /** What is wrong with the filters asked for, or null. While set, the query finds nothing. */
     public function error(): ?string
     {
         return $this->error;
@@ -77,7 +110,7 @@ class AttendanceLogList
             $query->where('member_id', $this->filters['member_id']);
         }
         if (isset($this->filters['status'])) {
-            $query->where('status', $this->filters['status']);
+            $query->whereIn('status', $this->filters['status']);
         }
         if (isset($this->filters['from']) || isset($this->filters['to'])) {
             $query->whereHas('churchService', function (Builder $service) {
@@ -141,7 +174,7 @@ class AttendanceLogList
             $parts[] = 'Member: ' . ($member ? $member->full_name : $f['member_id']);
         }
         if (isset($f['status'])) {
-            $parts[] = 'Status: ' . $f['status'];
+            $parts[] = 'Status: ' . implode(', ', array_map(fn (string $status) => self::statusOptions()[$status], $f['status']));
         }
         if (isset($f['from'], $f['to'])) {
             $parts[] = $f['from'] === $f['to'] ? 'Service date: ' . $day($f['from']) : 'Service dates: ' . $day($f['from']) . ' to ' . $day($f['to']);

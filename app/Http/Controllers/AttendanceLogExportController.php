@@ -50,11 +50,12 @@ class AttendanceLogExportController extends Controller
         return $pdf->download(AttendanceLogExport::filename($list, 'pdf'));
     }
 
-    /** Back to the page, with the reason, when the dates are unusable or there are too many records. */
+    /** Back to the page, with the reason, when the filters are unusable or there are too many records. */
     private function refuse(AttendanceLogList $list, string $what, int $most): ?RedirectResponse
     {
         if ($list->error() !== null) {
-            return redirect()->route('attendance.index', $list->filters() + request()->only(['from', 'to']));
+            // As asked for, so the page finds the same problem and says what it is.
+            return redirect()->route('attendance.index', request()->query());
         }
 
         $count = $list->query()->count();

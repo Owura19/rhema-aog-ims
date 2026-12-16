@@ -105,7 +105,7 @@ class AttendanceLogExcelExportTest extends TestCase
 
     public function test_the_button_carries_the_applied_filters_only(): void
     {
-        $query = ['service_id' => $this->sunday->id, 'status' => 'Late'];
+        $query = ['service_id' => $this->sunday->id, 'status' => ['Late']];
         $this->get(route('attendance.index', $query + ['member_id' => '', 'page' => 1, 'other' => 'x']))
             ->assertSee('href="' . e(route('attendance.export.xlsx', $query)) . '"', false);
     }
