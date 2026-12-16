@@ -22,11 +22,12 @@ class AttendanceController extends Controller
     public function index(Request $request)
     {
         // The same filters and order the Excel and PDF exports use.
-        $logs = AttendanceLogList::from($request->query())->query()->paginate(20)->withQueryString();
+        $list = AttendanceLogList::from($request->query());
+        $logs = $list->query()->paginate(20)->withQueryString();
         $services = ChurchService::latest('service_date')->get();
         $members = Member::orderBy('first_name')->get();
 
-        return view('attendance.index', compact('logs', 'services', 'members'));
+        return view('attendance.index', compact('list', 'logs', 'services', 'members'));
     }
 
     public function mark(Request $request)

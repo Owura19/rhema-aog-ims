@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 class AttendanceLogList
 {
     /** @param array<string, string> $filters only the filters that are applied */
-    private function __construct(private readonly array $filters)
+    private function __construct(private readonly array $filters, private readonly ?string $error)
     {
     }
 
@@ -27,7 +27,31 @@ class AttendanceLogList
             }
         }
 
-        return new self($filters);
+        // Optional service dates, both ends included. A date that cannot be used is an error,
+        // never a filter that is quietly dropped: that would list, and export, too much.
+        $error = null;
+        foreach (['from' => 'From', 'to' => 'To'] as $key => $label) {
+            $value = $input[$key] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if (is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                $filters[$key] = $value;
+            } else {
+                $error ??= "The {$label} date is not a valid date.";
+            }
+        }
+        if ($error === null && isset($filters['from'], $filters['to']) && $filters['from'] > $filters['to']) {
+            $error = 'The From date is after the To date.';
+        }
+
+        return new self($filters, $error);
+    }
+
+    /** What is wrong with the dates asked for, or null. While set, the query finds nothing. */
+    public function error(): ?string
+    {
+        return $this->error;
     }
 
     /** The applied filters, as query-string parameters. */
@@ -48,6 +72,19 @@ class AttendanceLogList
         }
         if (isset($this->filters['status'])) {
             $query->where('status', $this->filters['status']);
+        }
+        if (isset($this->filters['from']) || isset($this->filters['to'])) {
+            $query->whereHas('churchService', function (Builder $service) {
+                if (isset($this->filters['from'])) {
+                    $service->whereDate('service_date', '>=', $this->filters['from']);
+                }
+                if (isset($this->filters['to'])) {
+                    $service->whereDate('service_date', '<=', $this->filters['to']);
+                }
+            });
+        }
+        if ($this->error !== null) {
+            $query->whereRaw('1 = 0');
         }
 
         // Newest first. The id settles records saved in the same second, so pages don't overlap.

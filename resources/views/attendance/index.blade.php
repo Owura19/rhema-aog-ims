@@ -4,6 +4,15 @@
 
 @section('content')
 
+<style>
+    .att-phone-inline { display: none; }
+    .att-phone-link { color: #2563eb; text-decoration: none; white-space: nowrap; }
+    @media (max-width: 768px) {
+        .att-phone-col { display: none; }
+        .att-phone-inline { display: block; font-size: 12px; margin-top: 2px; }
+    }
+</style>
+
 <div style="margin-bottom:24px; display:flex; align-items:center; justify-content:space-between;">
     <div>
         <h2 style="font-size:20px; font-weight:700; color:#1e293b;">Attendance Logs</h2>
@@ -41,11 +50,23 @@
                     <option value="{{ $status }}" {{ request('status') == $status ? 'selected' : '' }}>{{ $status }}</option>
                 @endforeach
             </select>
+            <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#64748b;">
+                From
+                <input type="date" name="from" value="{{ $list->filters()['from'] ?? '' }}" class="form-control" style="width:160px;">
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#64748b;">
+                To
+                <input type="date" name="to" value="{{ $list->filters()['to'] ?? '' }}" class="form-control" style="width:160px;">
+            </label>
             <button type="submit" class="btn-primary"><i class="fas fa-search"></i> Filter</button>
-            @if(request()->hasAny(['service_id','member_id','status']))
+            @if(request()->hasAny(['service_id','member_id','status','from','to']))
                 <a href="{{ route('attendance.index') }}" class="btn-outline"><i class="fas fa-times"></i> Clear</a>
             @endif
         </form>
+        <div style="font-size:12px; color:#94a3b8; margin-top:8px;">From and To are service dates. Put the same date in both for one day.</div>
+        @if($list->error())
+        <div role="alert" style="margin-top:10px; padding:10px 14px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; font-size:13px;">{{ $list->error() }}</div>
+        @endif
     </div>
 
     <!-- Table -->
@@ -54,6 +75,7 @@
             <thead>
                 <tr>
                     <th>Member</th>
+                    <th class="att-phone-col">Phone</th>
                     <th>Service</th>
                     <th>Status</th>
                     <th>Check-in Time</th>
@@ -70,8 +92,18 @@
                             <div>
                                 <div style="font-weight:600;">{{ $log->member->full_name }}@if($log->member->trashed()) <span class="badge badge-gray">removed</span>@endif</div>
                                 <div style="font-size:12px; color:#94a3b8;">{{ $log->member->member_id }}</div>
+                                @if(filled($log->member->phone))
+                                <div class="att-phone-inline"><a class="att-phone-link" href="tel:{{ preg_replace('/[^0-9+]/', '', $log->member->phone) }}">{{ $log->member->phone }}</a></div>
+                                @endif
                             </div>
                         </div>
+                    </td>
+                    <td class="att-phone-col" style="font-size:13px;">
+                        @if(filled($log->member->phone))
+                            <a class="att-phone-link" href="tel:{{ preg_replace('/[^0-9+]/', '', $log->member->phone) }}">{{ $log->member->phone }}</a>
+                        @else
+                            —
+                        @endif
                     </td>
                     <td>
                         <div style="font-weight:600; font-size:13px;">{{ $log->churchService->name }}</div>
@@ -107,7 +139,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" style="text-align:center; padding:60px; color:#94a3b8;">
+                    <td colspan="7" style="text-align:center; padding:60px; color:#94a3b8;">
                         <i class="fas fa-clipboard-list" style="font-size:48px; display:block; margin-bottom:16px;"></i>
                         <div style="font-size:16px; font-weight:600; margin-bottom:8px;">No attendance records found</div>
                         <div>Create a service and start marking attendance.</div>
