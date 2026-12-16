@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (58 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (59 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -110,6 +110,7 @@ class RoutePermissionsTest extends TestCase
 
         // Att. Reports tabs — 'view attendance' (Office Staff included); the absentee list and its export, with
         // phone numbers, need 'view attendance follow-up' (Pastor, HOD, Cell Leader, Super Admin: see AbsenteeReportTest)
+        'attendance.export.xlsx'              => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.reports.weekly'           => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.reports.trend'            => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.reports.members'          => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
@@ -183,14 +184,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports|attendance/export)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/relationships#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(58, $expected);
+        $this->assertCount(59, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

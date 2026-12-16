@@ -3,7 +3,10 @@
 namespace App\Services\Attendance;
 
 use App\Models\AttendanceLog;
+use App\Models\ChurchService;
+use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * The records of the Attendance Logs page: the one place its filters and order are
@@ -11,6 +14,9 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class AttendanceLogList
 {
+    /** The columns of the exports: a row number, then the values of one row(). */
+    public const COLUMNS = ['#', 'Member name', 'Member ID', 'Phone', 'Service', 'Service date', 'Status', 'Check-in time', 'Method'];
+
     /** @param array<string, string> $filters only the filters that are applied */
     private function __construct(private readonly array $filters, private readonly ?string $error)
     {
@@ -89,5 +95,62 @@ class AttendanceLogList
 
         // Newest first. The id settles records saved in the same second, so pages don't overlap.
         return $query->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    /**
+     * Every record of the list as export values, numbered from 0, in the page's order.
+     *
+     * @return iterable<int, array<string, string>>
+     */
+    public function rows(): iterable
+    {
+        $n = 0;
+        foreach ($this->query()->lazy(1000) as $log) {
+            yield $n++ => $this->row($log);
+        }
+    }
+
+    /** @return array<string, string> */
+    private function row(AttendanceLog $log): array
+    {
+        return [
+            'name'         => (string) $log->member->full_name,
+            'member_id'    => (string) $log->member->member_id,
+            'phone'        => (string) $log->member->phone,
+            'service'      => (string) $log->churchService->name,
+            'service_date' => $log->churchService->service_date->format('M d, Y'),
+            'status'       => (string) $log->status,
+            'check_in'     => $log->check_in_time ? $log->check_in_time->format('M d, Y g:i A') : '',
+            'method'       => (string) $log->check_in_method,
+        ];
+    }
+
+    /** The applied filters in words, for the top of an export. */
+    public function description(): string
+    {
+        $f     = $this->filters;
+        $parts = [];
+        $day   = fn (string $date) => Carbon::parse($date)->format('M d, Y');
+
+        if (isset($f['service_id'])) {
+            $service = ChurchService::find($f['service_id']);
+            $parts[] = 'Service: ' . ($service ? $service->name . ' (' . $service->service_date->format('M d, Y') . ')' : $f['service_id']);
+        }
+        if (isset($f['member_id'])) {
+            $member  = Member::withTrashed()->find($f['member_id']);
+            $parts[] = 'Member: ' . ($member ? $member->full_name : $f['member_id']);
+        }
+        if (isset($f['status'])) {
+            $parts[] = 'Status: ' . $f['status'];
+        }
+        if (isset($f['from'], $f['to'])) {
+            $parts[] = $f['from'] === $f['to'] ? 'Service date: ' . $day($f['from']) : 'Service dates: ' . $day($f['from']) . ' to ' . $day($f['to']);
+        } elseif (isset($f['from'])) {
+            $parts[] = 'Service dates: from ' . $day($f['from']);
+        } elseif (isset($f['to'])) {
+            $parts[] = 'Service dates: up to ' . $day($f['to']);
+        }
+
+        return $parts === [] ? 'All records' : 'Filtered by ' . implode('; ', $parts);
     }
 }

@@ -23,7 +23,16 @@
 <div class="card">
     <div class="card-header">
         <div class="card-title"><i class="fas fa-clipboard-list" style="color:#2563eb; margin-right:8px;"></i>All Records</div>
+        @unless($list->error())
+        {{-- The downloads carry the applied filters only: the ones this list was built from. --}}
+        <div class="toolbar">
+            <a href="{{ route('attendance.export.xlsx', $list->filters()) }}" class="btn-outline btn-sm"><i class="fas fa-file-excel"></i> Export Excel</a>
+        </div>
+        @endunless
     </div>
+    @error('export')
+    <div role="alert" style="margin:12px 24px 0; padding:10px 14px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; font-size:13px;">{{ $message }}</div>
+    @enderror
 
     <!-- Filters -->
     <div style="padding:16px 24px; border-bottom:1px solid #f1f5f9; background:#f8fafc;">
