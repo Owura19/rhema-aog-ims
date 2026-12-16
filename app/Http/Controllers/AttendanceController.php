@@ -6,6 +6,7 @@ use App\Models\AttendanceLog;
 use App\Models\ChurchService;
 use App\Models\Member;
 use App\Models\BiometricDevice;
+use App\Services\Attendance\AttendanceLogList;
 use App\Services\BiometricService;
 use Illuminate\Http\Request;
 
@@ -20,21 +21,8 @@ class AttendanceController extends Controller
 
     public function index(Request $request)
     {
-        $query = AttendanceLog::with(['member', 'churchService'])->latest();
-
-        if ($request->filled('service_id')) {
-            $query->where('church_service_id', $request->service_id);
-        }
-
-        if ($request->filled('member_id')) {
-            $query->where('member_id', $request->member_id);
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $logs = $query->paginate(20)->withQueryString();
+        // The same filters and order the Excel and PDF exports use.
+        $logs = AttendanceLogList::from($request->query())->query()->paginate(20)->withQueryString();
         $services = ChurchService::latest('service_date')->get();
         $members = Member::orderBy('first_name')->get();
 
