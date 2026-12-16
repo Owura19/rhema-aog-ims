@@ -86,6 +86,15 @@ class Transaction extends Model
                 $transaction->reference = 'TXN-' . str_pad($nextId, 5, '0', STR_PAD_LEFT);
             }
         });
+        // One line of a receipt for several payments: who paid, when and how belong to the
+        // receipt, whichever screen the change comes from.
+        static::updating(function ($transaction) {
+            if (array_intersect(array_keys($transaction->getDirty()), \App\Services\Finance\ReceiptLine::LOCKED)
+                && ($receipt = PaymentReceipt::of($transaction))) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['receipt_line' => \App\Services\Finance\ReceiptLine::lockedMessage($receipt)]);
+            }
+        });
+
         // Keep the ledger in sync — voiding a transaction must also remove
         // its journal entry (matches how vouchers already behave).
         static::deleted(function ($transaction) {

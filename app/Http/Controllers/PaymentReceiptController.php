@@ -10,9 +10,11 @@ use App\Models\PaymentReceipt;
 use App\Models\PledgePayment;
 use App\Models\Transaction;
 use App\Services\Finance\MultiReceipt;
+use App\Services\Sms\PaymentTexts;
 use App\Services\TransactionLedger;
 use App\Support\PostingAccounts;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** "Record several payments": one member, one visit, one receipt with a line per payment. */
 class PaymentReceiptController extends Controller
@@ -51,6 +53,33 @@ class PaymentReceiptController extends Controller
     public function print(PaymentReceipt $receipt, TransactionLedger $ledger)
     {
         return view('finance.receipts.print', $this->details($receipt, $ledger));
+    }
+
+    /** Voids every payment still on the receipt: all of them or none. The number is kept. */
+    public function destroy(PaymentReceipt $receipt)
+    {
+        $texts = app(PaymentTexts::class);
+
+        $snapshots = DB::transaction(function () use ($receipt, $texts) {
+            $snapshots = [];
+            foreach ($receipt->lines()->lockForUpdate()->get() as $line) {
+                $snapshots[] = $texts->snapshot($line);
+                // The model's deleted hook removes the line's ledger entry and pledge payment.
+                $line->delete();
+            }
+
+            return $snapshots;
+        });
+
+        if ($snapshots === []) {
+            return redirect()->route('finance.receipts.show', $receipt)->with('success', "Receipt {$receipt->number} was already voided.");
+        }
+
+        foreach ($snapshots as $before) {
+            $texts->cancelled($before);
+        }
+
+        return redirect()->route('finance.receipts.show', $receipt)->with('success', "Receipt {$receipt->number} voided.");
     }
 
     /**

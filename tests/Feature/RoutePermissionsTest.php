@@ -142,6 +142,7 @@ class RoutePermissionsTest extends TestCase
         'finance.receipts.store'  => ['POST', [],          [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'finance.receipts.show'   => ['GET',  ['receipt'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'finance.receipts.print'  => ['GET',  ['receipt'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'finance.receipts.destroy' => ['DELETE', ['receipt'], [self::SUPER_ADMIN]],
 
         // SMS log — Super Admin only (texts can contain amounts)
         'sms-log.index' => ['GET', [], [self::SUPER_ADMIN]],
@@ -198,7 +199,7 @@ class RoutePermissionsTest extends TestCase
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(64, $expected);
+        $this->assertCount(65, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

@@ -74,7 +74,7 @@
     <!-- Filters -->
     <div id="finance-filters" style="padding:16px 24px; border-bottom:1px solid #f1f5f9; background:#f8fafc;">
         <form method="GET" action="{{ route('finance.index') }}" class="filter-bar">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search reference, name..." class="form-control" style="width:220px;">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search reference, receipt no., name..." class="form-control" style="width:220px;">
             <select name="type" class="form-control" style="width:150px;">
                 <option value="">All Types</option>
                 @foreach(['Tithe','Offering','First Fruit','Seed','Harvest','Donation','Expense','Other','Revival/Retreat/Seminar','Departments','Unknown MOMO','Fund Raising','All Night'] as $type)
@@ -146,6 +146,9 @@
                         <div style="font-weight:600; font-size:13px;">{{ $transaction->payer_label }}</div>
                         @if($transaction->churchService)
                             <div style="font-size:11px; color:#94a3b8;">{{ $transaction->churchService->name }}</div>
+                        @endif
+                        @if(str_starts_with((string) $transaction->receipt_number, 'RCT-'))
+                            <a href="{{ route('finance.index', ['search' => $transaction->receipt_number]) }}" style="font-size:11px; font-family:monospace;" title="Show every payment on this receipt">{{ $transaction->receipt_number }}</a>
                         @endif
                     </td>
                     <td class="tx-type">

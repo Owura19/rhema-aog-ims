@@ -15,6 +15,14 @@
         @if($lines->isNotEmpty())
             <a href="{{ route('finance.receipts.print', $receipt) }}" class="btn-primary btn-sm" target="_blank"><i class="fas fa-print"></i> Print receipt</a>
         @endif
+        @if($lines->isNotEmpty())
+            @can('delete finance')
+                <form method="POST" action="{{ route('finance.receipts.destroy', $receipt) }}" onsubmit="return confirm('Void receipt {{ $receipt->number }}? All {{ $lines->count() }} payments on it will be removed from the books.')">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="btn-danger btn-sm"><i class="fas fa-trash"></i> Void whole receipt</button>
+                </form>
+            @endcan
+        @endif
         @can('create finance')
             <a href="{{ route('finance.receipts.create') }}" class="btn-outline btn-sm"><i class="fas fa-plus"></i> Record another receipt</a>
         @endcan

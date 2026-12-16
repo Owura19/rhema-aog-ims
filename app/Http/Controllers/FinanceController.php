@@ -52,6 +52,7 @@ class FinanceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('reference', 'like', "%{$search}%")
+                  ->orWhere('receipt_number', 'like', "%{$search}%")
                   ->orWhere('payer_name', 'like', "%{$search}%")
                   ->orWhereHas('member', fn($m) => $m->where('first_name', 'like', "%{$search}%")
                       ->orWhere('last_name', 'like', "%{$search}%"));
@@ -84,6 +85,7 @@ class FinanceController extends Controller
             $search = $request->search;
             $statsBase->where(function ($q) use ($search) {
                 $q->where('reference', 'like', "%{$search}%")
+                  ->orWhere('receipt_number', 'like', "%{$search}%")
                   ->orWhere('payer_name', 'like', "%{$search}%")
                   ->orWhereHas('member', fn($m) => $m->where('first_name', 'like', "%{$search}%")
                       ->orWhere('last_name', 'like', "%{$search}%"));
@@ -400,6 +402,12 @@ class FinanceController extends Controller
 
     public function update(Request $request, Transaction $finance, HarvestLinker $linker, TransactionLedger $ledger)
     {
+        // One line of a receipt for several payments: some fields belong to the whole receipt
+        $paymentReceipt = \App\Models\PaymentReceipt::of($finance);
+        if ($paymentReceipt) {
+            app(\App\Services\Finance\ReceiptLine::class)->checkEdit($request, $finance, $paymentReceipt);
+        }
+
         $linked  = $linker->linkedPayment($finance);
         $current = $linked?->pledge?->harvest_id;
         $pledgeLocked = $this->isPledgePayment($finance, $linked);
@@ -507,7 +515,7 @@ class FinanceController extends Controller
         $texts = app(PaymentTexts::class);
         $before = $texts->snapshot($finance);
 
-        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment, $acceptIncrease, $raise) {
+        DB::transaction(function () use ($finance, $validated, $linker, $harvest, $pledgeId, $ledger, $cash, $pledgePayment, $acceptIncrease, $raise, $paymentReceipt) {
             $wasHarvest = $finance->type === 'Harvest';
 
             $finance->update($validated);
@@ -522,6 +530,9 @@ class FinanceController extends Controller
             // this edit): a "Pledge" transaction keeps the pledge payment it belongs to.
             if (! $pledgePayment && ($wasHarvest || $finance->type === 'Harvest') && ($harvest || $linker->linkedPayment($finance))) {
                 $linker->sync($finance, $harvest, $pledgeId, $acceptIncrease);
+                if ($paymentReceipt) {
+                    app(\App\Services\Finance\ReceiptLine::class)->checkPledge($finance, $paymentReceipt);
+                }
             }
 
             // The pledge's paid and balance figures follow the transaction.
@@ -893,6 +904,7 @@ class FinanceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('reference', 'like', "%{$search}%")
+                  ->orWhere('receipt_number', 'like', "%{$search}%")
                   ->orWhere('payer_name', 'like', "%{$search}%")
                   ->orWhereHas('member', fn($m) => $m->where('first_name', 'like', "%{$search}%")
                       ->orWhere('last_name', 'like', "%{$search}%"));

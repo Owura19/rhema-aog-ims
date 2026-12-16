@@ -17,6 +17,24 @@
 </div>
 @enderror
 
+@error('receipt_line')
+<div role="alert" style="margin-bottom:20px; padding:14px 18px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#b91c1c; font-size:14px;">
+    <i class="fas fa-exclamation-circle" style="margin-right:6px;"></i>{{ $message }}
+</div>
+@enderror
+
+@php($paymentReceipt = \App\Models\PaymentReceipt::of($transaction))
+@if($paymentReceipt)
+<div style="margin-bottom:20px; padding:14px 18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:14px;">
+    <i class="fas fa-lock" style="margin-right:6px;"></i>This payment is one line of receipt
+    <a href="{{ route('finance.receipts.show', $paymentReceipt) }}" style="font-weight:700;">{{ $paymentReceipt->number }}</a>.
+    You can change its amount, type and account here. The member, date, payment method, paid-into account, category and status belong to the whole receipt:
+    if one of them is wrong, void the receipt and enter it again.
+    @error('type')<div style="color:#b91c1c; margin-top:6px;">{{ $message }}</div>@enderror
+    @error('pledge_id')<div style="color:#b91c1c; margin-top:6px;">{{ $message }}</div>@enderror
+</div>
+@endif
+
 <form method="POST" action="{{ route('finance.update', $transaction) }}">
 @csrf
 @method('PUT')
@@ -72,7 +90,7 @@
             <div>
     <label class="form-label">Transaction Type <span style="color:red;">*</span></label>
     <select name="type" class="form-control" onchange="setCategory(this.value); showSubcategory(this.value); fillPostingAccounts()">
-        @foreach(\App\Support\PostingAccounts::types($transaction->type) as $type)
+        @foreach($paymentReceipt ? array_values(array_unique([...\App\Services\Finance\MultiReceipt::types(), $transaction->type])) : \App\Support\PostingAccounts::types($transaction->type) as $type)
             <option value="{{ $type }}" {{ old('type', $transaction->type) == $type ? 'selected' : '' }}>{{ $type }}</option>
         @endforeach
     </select>
@@ -303,5 +321,14 @@ function showSubcategory(type) {
 // Run on load
 showSubcategory('{{ old('type', $transaction->type) }}');
 </script>
+
+@if($paymentReceipt)
+<script>
+    // These belong to the whole receipt. A disabled field is not sent, and the server keeps it as it is.
+    ['member_id', 'payer_name', 'transaction_date', 'payment_method', 'category', 'status', 'cash_account_id'].forEach(function (name) {
+        document.querySelectorAll('form [name="' + name + '"]').forEach(function (field) { field.disabled = true; });
+    });
+</script>
+@endif
 
 @endsection
