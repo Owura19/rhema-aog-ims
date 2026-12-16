@@ -90,7 +90,7 @@
                     <th>Status</th>
                     <th>Check-in Time</th>
                     <th>Method</th>
-                    <th>Action</th>
+                    @can('manage attendance')<th>Action</th>@endcan
                 </tr>
             </thead>
             <tbody>
@@ -136,20 +136,24 @@
                     <td>
                         @if($log->check_in_method === 'Biometric')
                             <span class="badge badge-info"><i class="fas fa-fingerprint"></i> Biometric</span>
+                        @elseif($log->check_in_method === 'Auto')
+                            <span class="badge badge-gray">Auto</span>
                         @else
                             <span class="badge badge-gray">Manual</span>
                         @endif
                     </td>
+                    @can('manage attendance')
                     <td>
                         <form method="POST" action="{{ route('attendance.destroy', $log) }}" onsubmit="return confirm('Remove this record?')">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn-danger btn-sm"><i class="fas fa-trash"></i></button>
                         </form>
                     </td>
+                    @endcan
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="7" style="text-align:center; padding:60px; color:#94a3b8;">
+                    <td colspan="{{ auth()->user()->can('manage attendance') ? 7 : 6 }}" style="text-align:center; padding:60px; color:#94a3b8;">
                         <i class="fas fa-clipboard-list" style="font-size:48px; display:block; margin-bottom:16px;"></i>
                         <div style="font-size:16px; font-weight:600; margin-bottom:8px;">No attendance records found</div>
                         <div>Create a service and start marking attendance.</div>
