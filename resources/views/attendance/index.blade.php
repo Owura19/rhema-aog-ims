@@ -79,7 +79,7 @@
                 <a href="{{ route('attendance.index') }}" class="btn-outline"><i class="fas fa-times"></i> Clear</a>
             @endif
         </form>
-        <div style="font-size:12px; color:#94a3b8; margin-top:8px;">From and To are service dates. Put the same date in both for one day.</div>
+        <div style="font-size:12px; color:#94a3b8; margin-top:8px;">From and To are service dates. Put the same date in both for one day. "Did not attend" and "Missed after attending before" need one service or one date, and look at every service that day.</div>
         @if($list->error())
         <div role="alert" style="margin-top:10px; padding:10px 14px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; font-size:13px;">{{ $list->error() }}</div>
         @endif
@@ -132,15 +132,20 @@
                             <span class="badge badge-warning">Late</span>
                         @elseif($log->status === 'Absent')
                             <span class="badge badge-danger">Absent</span>
-                        @else
+                        @elseif($log->status === 'Excused')
                             <span class="badge badge-info">Excused</span>
+                        @else
+                            {{-- No record: Did not attend, or Missed after attending before. --}}
+                            <span class="badge badge-danger">{{ $log->status }}</span>
                         @endif
                     </td>
                     <td style="font-size:13px; color:#64748b;">
                         {{ $log->check_in_time ? $log->check_in_time->format('M d, Y g:i A') : '—' }}
                     </td>
                     <td>
-                        @if($log->check_in_method === 'Biometric')
+                        @if(! $log->exists)
+                            <span style="color:#64748b;">—</span>
+                        @elseif($log->check_in_method === 'Biometric')
                             <span class="badge badge-info"><i class="fas fa-fingerprint"></i> Biometric</span>
                         @elseif($log->check_in_method === 'Auto')
                             <span class="badge badge-gray">Auto</span>
@@ -150,10 +155,12 @@
                     </td>
                     @can('manage attendance')
                     <td>
+                        @if($log->exists)
                         <form method="POST" action="{{ route('attendance.destroy', $log) }}" onsubmit="return confirm('Remove this record?')">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn-danger btn-sm"><i class="fas fa-trash"></i></button>
                         </form>
+                        @endif
                     </td>
                     @endcan
                 </tr>

@@ -23,7 +23,7 @@ class AttendanceController extends Controller
     {
         // The same filters and order the Excel and PDF exports use.
         $list = AttendanceLogList::from($request->query());
-        $logs = $list->query()->paginate(20)->withQueryString();
+        $logs = $list->paginate(20);
         $services = ChurchService::latest('service_date')->get();
         $members = Member::orderBy('first_name')->get();
 

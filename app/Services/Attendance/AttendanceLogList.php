@@ -97,7 +97,7 @@ class AttendanceLogList
     /** @return array<string, string> every status that can be ticked: value in the URL => label */
     public static function statusOptions(): array
     {
-        return array_combine(self::RECORD_STATUSES, self::RECORD_STATUSES);
+        return self::labels();
     }
 
     /** @return list<string> */

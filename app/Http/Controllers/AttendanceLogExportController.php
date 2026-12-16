@@ -58,7 +58,7 @@ class AttendanceLogExportController extends Controller
             return redirect()->route('attendance.index', request()->query());
         }
 
-        $count = $list->query()->count();
+        $count = $list->count();
         if ($count <= $most) {
             return null;
         }
