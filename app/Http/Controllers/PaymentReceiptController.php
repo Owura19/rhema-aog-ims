@@ -41,6 +41,9 @@ class PaymentReceiptController extends Controller
                 ->with('success', "This form was already saved as receipt {$receipt->number}. Nothing was recorded twice.");
         }
 
+        // Saved: now the one text for the receipt. It catches its own errors.
+        app(PaymentTexts::class)->receiptSaved($receipt);
+
         return redirect()->route('finance.receipts.show', $receipt)
             ->with('success', "Receipt {$receipt->number} recorded.");
     }
@@ -75,9 +78,7 @@ class PaymentReceiptController extends Controller
             return redirect()->route('finance.receipts.show', $receipt)->with('success', "Receipt {$receipt->number} was already voided.");
         }
 
-        foreach ($snapshots as $before) {
-            $texts->cancelled($before);
-        }
+        $texts->receiptVoided($receipt, $snapshots);
 
         return redirect()->route('finance.receipts.show', $receipt)->with('success', "Receipt {$receipt->number} voided.");
     }

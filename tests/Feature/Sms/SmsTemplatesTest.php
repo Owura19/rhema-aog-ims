@@ -15,6 +15,7 @@ class SmsTemplatesTest extends TestCase
         'purpose' => 'Project Offering', 'service' => 'Sunday Service', 'title' => 'Church meeting',
         'message' => 'All members meet after service this Sunday.', 'old_amount' => 500,
         'change' => 'was changed to GHS 50.00',
+        'total' => '1,450', 'lines' => 'Tithe 1,250, Harvest 200', 'receipt' => 'RCT-00123',
     ];
 
     private function templates(): SmsTemplates
@@ -25,11 +26,11 @@ class SmsTemplatesTest extends TestCase
     public function test_every_type_is_registered(): void
     {
         $this->assertSame(
-            ['tithe', 'offering', 'harvest', 'pledge_payment', 'attendance', 'birthday', 'absentee', 'announcement', 'correction', 'test'],
+            ['tithe', 'offering', 'harvest', 'pledge_payment', 'receipt', 'attendance', 'birthday', 'absentee', 'announcement', 'correction', 'test'],
             $this->templates()->types(),
         );
         $this->assertSame(
-            ['tithe', 'offering', 'harvest', 'pledge_payment', 'correction'],
+            ['tithe', 'offering', 'harvest', 'pledge_payment', 'receipt', 'correction'],
             array_values(array_filter($this->templates()->types(), fn ($t) => $this->templates()->isMoney($t))),
         );
     }
@@ -55,6 +56,8 @@ class SmsTemplatesTest extends TestCase
             'name' => str_repeat('N', 25), 'campaign' => $long, 'purpose' => $long, 'service' => $long,
             'amount' => 250000, 'pledged' => 250000, 'paid' => 250000, 'balance' => 250000, 'old_amount' => 250000,
             'date' => '30 Sep 2026', 'reference' => 'TXN-999999',
+            'total' => '1,000,000', 'receipt' => 'RCT-99999',
+            'lines' => 'Tithe 250,000, Offering 250,000, Project Offering 250,000, Harvest 250,000',
         ];
 
         // Announcements and tests are free text.

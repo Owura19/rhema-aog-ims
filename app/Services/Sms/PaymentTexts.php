@@ -4,6 +4,7 @@ namespace App\Services\Sms;
 
 use App\Jobs\SendSmsJob;
 use App\Models\Member;
+use App\Models\PaymentReceipt;
 use App\Models\PledgePayment;
 use App\Models\SmsLog;
 use App\Models\Transaction;
@@ -22,6 +23,8 @@ use Throwable;
  *  - Only a payment dated today or up to 7 days ago is texted about.
  *  - A correction goes only to someone whose receipt is queued, sent or may have been sent.
  *    A receipt still waiting to go is corrected or withdrawn instead.
+ *  - Payments recorded together on one receipt get one text between them, listing the lines
+ *    that would have been texted on their own. Changing or voiding a line acts on that text.
  */
 class PaymentTexts
 {
@@ -40,6 +43,127 @@ class PaymentTexts
                 $this->sendReceipt($now);
             }
         });
+    }
+
+    /** The one text for several payments just recorded on a receipt. */
+    public function receiptSaved(PaymentReceipt $receipt): void
+    {
+        $this->safely(null, function () use ($receipt) {
+            $lines = $this->textedLines($receipt);
+            $first = $lines[0] ?? null;
+            if ($first && $this->recent($first['date'])) {
+                app(SmsService::class)->queue('receipt', $first['member'], $this->receiptValues($receipt, $lines),
+                    $this->wholeKey($receipt->id, $first['member_id']), $receipt);
+            }
+        });
+    }
+
+    /**
+     * After a whole receipt is voided: $before holds the snapshots of its lines taken ahead of
+     * it. One withdrawal or one correction, not one per line.
+     *
+     * @param list<?array> $before
+     */
+    public function receiptVoided(PaymentReceipt $receipt, array $before): void
+    {
+        $this->safely(null, function () use ($receipt, $before) {
+            $told = array_values(array_filter($before, fn ($line) => $line && $line['qualifies']));
+            if ($told === []) {
+                return;
+            }
+            $log = SmsLog::where('dedupe_key', $this->wholeKey($receipt->id, $told[0]['member_id']))->first();
+            if (! $log || $this->withdraw($log) || ! $this->wasTold($log->refresh()) || ! $this->recent($told[0]['date'])) {
+                return;
+            }
+
+            $this->receiptCorrection($receipt, $told[0], array_sum(array_column($told, 'pesewas')), 'was cancelled');
+        });
+    }
+
+    /** One line of a receipt was edited or voided: bring the receipt's text into step. */
+    private function lineChanged(array $before): void
+    {
+        $receipt = PaymentReceipt::find($before['receipt_id']);
+        $member = $before['member_id'] ? Member::find($before['member_id']) : null;
+        if (! $receipt || ! $member) {
+            return;
+        }
+        $log = SmsLog::where('dedupe_key', $this->wholeKey($receipt->id, $before['member_id']))->first();
+        if (! $log) {
+            return;
+        }
+
+        $lines = $this->textedLines($receipt);
+        $now = array_sum(array_column($lines, 'pesewas'));
+        $line = collect($lines)->firstWhere('id', $before['id']);
+        $was = $now - ($line['pesewas'] ?? 0) + ($before['qualifies'] ? $before['pesewas'] : 0);
+        $recent = $this->recent($before['date']);
+
+        if ($log->status === SmsLog::QUEUED) {
+            $done = $lines !== [] && $recent ? $this->rewriteWhole($log, $receipt, $lines) : $this->withdraw($log);
+            if ($done) {
+                return;
+            }
+            $log->refresh();   // it was being sent meanwhile
+        }
+        if ($was === $now || ! $recent || ! $this->wasTold($log)) {
+            return;
+        }
+
+        $this->receiptCorrection($receipt, $before, $was,
+            $now === 0 ? 'was cancelled' : 'was changed to GHS ' . number_format($now / 100, 2));
+    }
+
+    /** @return list<array> the lines of a receipt that would be texted if recorded on their own */
+    private function textedLines(PaymentReceipt $receipt): array
+    {
+        return $receipt->lines()->get()
+            ->map(fn (Transaction $line) => $this->read($line))
+            ->filter(fn (?array $line) => $line && $line['qualifies'])
+            ->values()->all();
+    }
+
+    /** @param non-empty-list<array> $lines */
+    private function receiptValues(PaymentReceipt $receipt, array $lines): array
+    {
+        $byType = [];
+        foreach ($lines as $line) {
+            $byType[$line['type']] = ($byType[$line['type']] ?? 0) + $line['pesewas'];
+        }
+        $short = fn (int $pesewas) => number_format($pesewas / 100, $pesewas % 100 === 0 ? 0 : 2);
+
+        return [
+            'total'   => $short(array_sum($byType)),
+            'lines'   => implode(', ', array_map(fn ($type, $pesewas) => "{$type} {$short($pesewas)}", array_keys($byType), $byType)),
+            'receipt' => $receipt->number,
+        ];
+    }
+
+    private function wholeKey(int $receiptId, ?int $memberId): string
+    {
+        return "receipt:rct:{$receiptId}:{$memberId}";
+    }
+
+    private function rewriteWhole(SmsLog $log, PaymentReceipt $receipt, array $lines): bool
+    {
+        $templates = app(SmsTemplates::class);
+        $message = $templates->render('receipt', $this->receiptValues($receipt, $lines));
+
+        return SmsLog::whereKey($log->id)->where('status', SmsLog::QUEUED)
+            ->update(['message' => $message, 'segments' => $templates->segments($message)]) === 1;
+    }
+
+    private function receiptCorrection(PaymentReceipt $receipt, array $line, int $oldPesewas, string $change): void
+    {
+        $member = $line['member_id'] ? Member::find($line['member_id']) : null;
+        if (! $member) {
+            return;
+        }
+        $number = SmsLog::where('dedupe_key', 'like', "correction:rct:{$receipt->id}:%")->count() + 1;
+
+        app(SmsService::class)->queue('correction', $member, [
+            'reference' => $receipt->number, 'old_amount' => $oldPesewas / 100, 'date' => $this->day($line['date']), 'change' => $change,
+        ], "correction:rct:{$receipt->id}:{$number}", $receipt);
     }
 
     /**
@@ -62,6 +186,11 @@ class PaymentTexts
         $this->safely($transaction, function () use ($before, $transaction) {
             $after = $before ? $this->read($transaction) : null;
             if (! $after) {
+                return;
+            }
+            if ($before['receipt_id']) {
+                $this->lineChanged($before);
+
                 return;
             }
             $recent = $this->recent($after['date']);
@@ -90,7 +219,9 @@ class PaymentTexts
     public function cancelled(?array $before): void
     {
         $this->safely(null, function () use ($before) {
-            if ($before && $before['qualifies']) {
+            if ($before && $before['receipt_id']) {
+                $this->lineChanged($before);
+            } elseif ($before && $before['qualifies']) {
                 $this->takeBack($before, $before['date'], $this->recent($before['date']));
             }
         }, $before['id'] ?? null);
@@ -128,6 +259,7 @@ class PaymentTexts
 
         return [
             'id'        => (int) $tx->id,
+            'receipt_id' => PaymentReceipt::of($tx)?->id,
             'type'      => $tx->type,
             'reference' => $tx->reference,
             'date'      => $tx->transaction_date,

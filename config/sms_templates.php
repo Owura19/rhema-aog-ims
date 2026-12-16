@@ -38,6 +38,12 @@ return [
         'text'  => 'Dear {name}, we received GHS {amount} for {purpose} on {date}. Ref {reference}. God bless you. - Rhema AoG',
     ],
 
+    // Several payments recorded together: one text for the whole receipt. {lines} is e.g. "Tithe 500, Harvest 200".
+    'receipt' => [
+        'money' => true,
+        'text'  => 'We received GHS {total}: {lines}. Receipt {receipt}.',
+    ],
+
     'attendance' => [
         'money' => false,
         'text'  => 'Dear {name}, thank you for worshipping with us at {service} on {date}. God bless you. - Rhema AoG',

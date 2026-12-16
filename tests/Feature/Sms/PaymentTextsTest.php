@@ -727,7 +727,7 @@ class PaymentTextsTest extends TestCase
         $this->assertSame(1, SmsLog::count());
     }
 
-    public function test_only_the_two_payment_screens_call_the_texts(): void
+    public function test_only_the_payment_screens_call_the_texts(): void
     {
         $callers = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path(), \FilesystemIterator::SKIP_DOTS)) as $file) {
@@ -737,6 +737,6 @@ class PaymentTextsTest extends TestCase
         }
         sort($callers);
 
-        $this->assertSame(['FinanceController.php', 'PledgeController.php'], $callers);
+        $this->assertSame(['FinanceController.php', 'PaymentReceiptController.php', 'PledgeController.php'], $callers);
     }
 }
