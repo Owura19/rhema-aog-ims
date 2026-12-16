@@ -26,6 +26,7 @@
         @unless($list->error())
         {{-- The downloads carry the applied filters only: the ones this list was built from. --}}
         <div class="toolbar">
+            <a href="{{ route('attendance.export.pdf', $list->filters()) }}" class="btn-outline btn-sm"><i class="fas fa-file-pdf"></i> Export PDF</a>
             <a href="{{ route('attendance.export.xlsx', $list->filters()) }}" class="btn-outline btn-sm"><i class="fas fa-file-excel"></i> Export Excel</a>
         </div>
         @endunless

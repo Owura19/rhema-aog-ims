@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (59 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (60 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -110,6 +110,7 @@ class RoutePermissionsTest extends TestCase
 
         // Att. Reports tabs — 'view attendance' (Office Staff included); the absentee list and its export, with
         // phone numbers, need 'view attendance follow-up' (Pastor, HOD, Cell Leader, Super Admin: see AbsenteeReportTest)
+        'attendance.export.pdf'               => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.export.xlsx'              => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.reports.weekly'           => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'attendance.reports.trend'            => ['GET', [], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
@@ -191,7 +192,7 @@ class RoutePermissionsTest extends TestCase
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(59, $expected);
+        $this->assertCount(60, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

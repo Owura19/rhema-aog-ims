@@ -103,6 +103,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view attendance')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::get('/attendance/export/xlsx', [\App\Http\Controllers\AttendanceLogExportController::class, 'excel'])->name('attendance.export.xlsx');
+        Route::get('/attendance/export/pdf', [\App\Http\Controllers\AttendanceLogExportController::class, 'pdf'])->name('attendance.export.pdf');
         Route::get('/attendance/report', [AttendanceController::class, 'report'])->name('attendance.report');
         Route::get('/attendance/reports/weekly', [AttendanceReportController::class, 'weekly'])->name('attendance.reports.weekly');
         Route::get('/attendance/reports/trend', [AttendanceReportController::class, 'trend'])->name('attendance.reports.trend');

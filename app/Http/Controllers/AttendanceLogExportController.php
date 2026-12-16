@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\AttendanceLogExport;
 use App\Services\Attendance\AttendanceLogList;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 class AttendanceLogExportController extends Controller
 {
     public const EXCEL_MAX_ROWS = 20000;
+
+    public const PDF_MAX_ROWS = 2000;
 
     public function excel(Request $request)
     {
@@ -23,6 +26,28 @@ class AttendanceLogExportController extends Controller
         $this->allowMemory();
 
         return (new AttendanceLogExport($list))->download();
+    }
+
+    public function pdf(Request $request)
+    {
+        $list = AttendanceLogList::from($request->query());
+
+        if ($refusal = $this->refuse($list, 'a PDF', (int) config('attendance.log_export.pdf_max_rows', self::PDF_MAX_ROWS))) {
+            return $refusal;
+        }
+
+        $this->allowMemory();
+        set_time_limit(180);
+
+        $pdf = Pdf::loadView('attendance.pdf.logs', [
+            'columns'     => AttendanceLogList::COLUMNS,
+            'rows'        => iterator_to_array($list->rows()),
+            'description' => $list->description(),
+            'churchName'  => config('app.name'),
+            'generatedAt' => now()->format('M d, Y g:i A'),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download(AttendanceLogExport::filename($list, 'pdf'));
     }
 
     /** Back to the page, with the reason, when the dates are unusable or there are too many records. */
