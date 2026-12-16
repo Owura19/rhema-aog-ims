@@ -74,7 +74,7 @@
     <!-- Filters -->
     <div id="finance-filters" style="padding:16px 24px; border-bottom:1px solid #f1f5f9; background:#f8fafc;">
         <form method="GET" action="{{ route('finance.index') }}" class="filter-bar">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search reference, receipt no., name..." class="form-control" style="width:220px;">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search ref, receipt, name" class="form-control" style="width:240px;">
             <select name="type" class="form-control" style="width:150px;">
                 <option value="">All Types</option>
                 @foreach(['Tithe','Offering','First Fruit','Seed','Harvest','Donation','Expense','Other','Revival/Retreat/Seminar','Departments','Unknown MOMO','Fund Raising','All Night'] as $type)
@@ -210,6 +210,28 @@
 
 <style>
     .tx-action-row { display: flex; gap: 6px; }
+
+    /* Above phone size: keep every column, the action buttons included, inside the card. */
+    @media screen and (min-width: 641px) {
+        .table-wrap { container-type: inline-size; }
+        .tx-cards th, .tx-cards td { padding: 12px 8px; }
+        .tx-cards .tx-action-row { display: grid; grid-template-columns: repeat(3, max-content); }
+        @container (max-width: 900px) {
+            .tx-cards th, .tx-cards td { padding: 10px 3px; }
+            .tx-cards th { font-size: 10px; letter-spacing: 0; }
+            .tx-cards td, .tx-cards td div { font-size: 12px !important; }
+            .tx-cards .tx-payer, .tx-cards .tx-type { overflow-wrap: anywhere; }
+            .tx-cards .tx-ref span { font-size: 11px !important; padding: 2px 3px !important; white-space: normal !important; }
+            .tx-cards .tx-date { white-space: normal !important; }
+            .tx-cards .money { font-size: 12px !important; white-space: normal; }
+            .tx-cards .badge { font-size: 11px; padding: 3px 5px; border-radius: 10px; }
+            .tx-cards .tx-action-row { grid-template-columns: repeat(2, max-content); gap: 4px; }
+            .tx-cards .tx-action-row .btn-sm { padding: 6px 7px; }
+        }
+    }
+    @media (min-width: 641px) and (max-width: 1440px) {
+        #finance-header .toolbar { flex-basis: 100%; }
+    }
 
     /* Phone: each transaction is a card — reference + status, payer, type + amount, method + date, actions. */
     @media (max-width: 640px) {
