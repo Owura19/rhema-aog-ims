@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (60 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances and the Att. Reports tabs (63 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -137,6 +137,11 @@ class RoutePermissionsTest extends TestCase
         'devices.key.revoke'   => ['DELETE', ['device'], [self::SUPER_ADMIN]],
         'devices.reprocess'    => ['POST',   ['device'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
 
+        // Several payments on one receipt — view: 'view finance' | record: 'create finance'
+        'finance.receipts.create' => ['GET',  [],          [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'finance.receipts.store'  => ['POST', [],          [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'finance.receipts.show'   => ['GET',  ['receipt'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+
         // SMS log — Super Admin only (texts can contain amounts)
         'sms-log.index' => ['GET', [], [self::SUPER_ADMIN]],
     ];
@@ -185,14 +190,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports|attendance/export)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(harvests|finance-receipts|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports|attendance/export)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/relationships#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(60, $expected);
+        $this->assertCount(63, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {
@@ -297,6 +302,7 @@ class RoutePermissionsTest extends TestCase
                     'first_name' => 'Test',
                     'last_name'  => ucfirst($param),
                 ]),
+                'receipt' => \App\Models\PaymentReceipt::create(['form_token' => (string) \Illuminate\Support\Str::uuid()]),
                 // No IP: the "Test connection" route must never dial out from a test
                 'device' => \App\Models\BiometricDevice::create(['name' => 'Test Device', 'is_active' => true]),
                 // A paid-off loan, so fixtures never compete for the same counted types

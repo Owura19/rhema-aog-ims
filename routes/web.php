@@ -145,6 +145,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/finance/create', [FinanceController::class, 'create'])->name('finance.create');
         Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store');
     });
+    // Several payments from one member on one receipt
+    Route::middleware('permission:create finance')->group(function () {
+        Route::get('/finance-receipts/create', [\App\Http\Controllers\PaymentReceiptController::class, 'create'])->name('finance.receipts.create');
+        Route::post('/finance-receipts', [\App\Http\Controllers\PaymentReceiptController::class, 'store'])->name('finance.receipts.store');
+    });
+    Route::middleware('permission:view finance')->group(function () {
+        Route::get('/finance-receipts/{receipt}', [\App\Http\Controllers\PaymentReceiptController::class, 'show'])->whereNumber('receipt')->name('finance.receipts.show');
+    });
     // Pledge picker for harvest money on the Record / Edit Transaction forms
     Route::middleware('permission:create finance|edit finance')->group(function () {
         Route::get('/finance/harvest-pledges', [FinanceController::class, 'harvestPledges'])->name('finance.harvest-pledges');

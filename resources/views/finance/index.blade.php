@@ -64,6 +64,9 @@
         </a>
         <button type="button" class="btn-outline btn-sm" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
         <a href="{{ route("finance.pdf", request()->query()) }}" class="btn-primary btn-sm" style="background:#dc2626;" target="_blank"><i class="fas fa-file-pdf"></i> Export PDF</a>
+        @can('create finance')
+            <a href="{{ route('finance.receipts.create') }}" class="btn-outline btn-sm"><i class="fas fa-receipt"></i> Record several payments</a>
+        @endcan
         <a href="{{ route('finance.create') }}" class="btn-primary toolbar-main"><i class="fas fa-plus"></i> Record Transaction</a>
     </div>
 </div>
