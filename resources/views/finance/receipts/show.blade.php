@@ -12,6 +12,9 @@
         <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-top:4px;">Receipt {{ $receipt->number }}</h2>
     </div>
     <div class="toolbar" id="receipt-actions">
+        @if($lines->isNotEmpty())
+            <a href="{{ route('finance.receipts.print', $receipt) }}" class="btn-primary btn-sm" target="_blank"><i class="fas fa-print"></i> Print receipt</a>
+        @endif
         @can('create finance')
             <a href="{{ route('finance.receipts.create') }}" class="btn-outline btn-sm"><i class="fas fa-plus"></i> Record another receipt</a>
         @endcan

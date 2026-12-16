@@ -4,6 +4,19 @@
 
 @section('content')
 
+@php($paymentReceipt = \App\Models\PaymentReceipt::of($transaction))
+@if($paymentReceipt)
+<div style="margin-bottom:16px; padding:12px 16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <span><i class="fas fa-receipt" style="margin-right:6px;"></i>This payment is one line of receipt <strong>{{ $paymentReceipt->number }}</strong>.</span>
+    @can('view finance')
+    <span style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ route('finance.receipts.show', $paymentReceipt) }}" class="btn-outline btn-sm">Open the receipt</a>
+        <a href="{{ route('finance.receipts.print', $paymentReceipt) }}" class="btn-outline btn-sm" target="_blank"><i class="fas fa-print"></i> Print the whole receipt</a>
+    </span>
+    @endcan
+</div>
+@endif
+
 <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:space-between;">
     <div>
         <a href="{{ route('finance.index') }}" style="color:#64748b; font-size:13px; text-decoration:none;">

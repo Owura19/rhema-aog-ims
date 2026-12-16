@@ -48,6 +48,11 @@ class PaymentReceiptController extends Controller
         return view('finance.receipts.show', $this->details($receipt, $ledger));
     }
 
+    public function print(PaymentReceipt $receipt, TransactionLedger $ledger)
+    {
+        return view('finance.receipts.print', $this->details($receipt, $ledger));
+    }
+
     /**
      * What the receipt's page and its printout show. Voided lines are listed but not counted.
      */

@@ -152,6 +152,7 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::middleware('permission:view finance')->group(function () {
         Route::get('/finance-receipts/{receipt}', [\App\Http\Controllers\PaymentReceiptController::class, 'show'])->whereNumber('receipt')->name('finance.receipts.show');
+        Route::get('/finance-receipts/{receipt}/print', [\App\Http\Controllers\PaymentReceiptController::class, 'print'])->whereNumber('receipt')->name('finance.receipts.print');
     });
     // Pledge picker for harvest money on the Record / Edit Transaction forms
     Route::middleware('permission:create finance|edit finance')->group(function () {

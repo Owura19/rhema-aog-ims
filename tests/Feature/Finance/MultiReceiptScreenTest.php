@@ -114,6 +114,38 @@ class MultiReceiptScreenTest extends TestCase
             ->assertSee('Ama Mensah')->assertSee('1100 — Cash on Hand')->assertSee('700.00')->assertSee('balance GH₵ 300.00');
     }
 
+    public function test_the_printout_has_every_line_its_txn_number_the_balance_and_the_total(): void
+    {
+        $this->submit($this->form());
+        $receipt = PaymentReceipt::sole();
+        $lines = $receipt->lines()->get();
+
+        $this->actingAs($this->admin)->get(route('finance.receipts.print', $receipt))->assertOk()
+            ->assertSeeInOrder([$receipt->number, 'Ama Mensah', 'Tithe', 'GHS 500.00', $lines[0]->reference,
+                'Harvest', 'GHS 200.00', $lines[1]->reference, 'Balance remaining: GHS 300.00', 'Total Received', 'GHS 700.00'])
+            ->assertDontSee('Voided');
+    }
+
+    public function test_a_voided_line_is_left_off_the_printout_and_the_total(): void
+    {
+        $this->submit($this->form());
+        $receipt = PaymentReceipt::sole();
+        $harvestLine = $receipt->lines()->get()[1];
+        $harvestLine->delete();
+
+        $this->actingAs($this->admin)->get(route('finance.receipts.print', $receipt))->assertOk()
+            ->assertSee('GHS 500.00')->assertDontSee($harvestLine->reference)->assertDontSee('GHS 700.00');
+    }
+
+    public function test_a_lines_own_page_links_to_its_receipt(): void
+    {
+        $this->submit($this->form());
+        $receipt = PaymentReceipt::sole();
+
+        $this->actingAs($this->admin)->get(route('finance.show', $receipt->lines()->first()))->assertOk()
+            ->assertSee('This payment is one line of receipt')->assertSee(route('finance.receipts.print', $receipt), false);
+    }
+
     public function test_submitting_twice_opens_the_same_receipt(): void
     {
         $form = $this->form();
