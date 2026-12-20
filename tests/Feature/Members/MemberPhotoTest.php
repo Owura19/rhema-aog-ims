@@ -266,6 +266,20 @@ class MemberPhotoTest extends TestCase
         $this->getJson($url)->assertNotFound();
     }
 
+    public function test_the_photo_field_lets_a_phone_offer_camera_and_gallery(): void
+    {
+        $member = $this->member();
+
+        foreach ([route('members.create'), route('members.edit', $member)] as $url) {
+            $page = $this->actingAs($this->staff)->get($url)->assertOk()->getContent();
+
+            preg_match_all('/<input\b[^>]*\bname="photo"[^>]*>/', $page, $inputs);
+            $this->assertCount(1, $inputs[0]);
+            $this->assertStringContainsString('accept="image/*"', $inputs[0][0]);
+            $this->assertStringNotContainsString('capture', $inputs[0][0]);   // would force the camera
+        }
+    }
+
     // ── members:move-photos ──────────────────────────────────────
 
     /** @return array{0: Member, 1: Member, 2: Member} living, deleted earlier, unreadable */

@@ -89,7 +89,7 @@
                         <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Current photo — upload new to replace</div>
                     </div>
                 @endif
-                <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                <input type="file" name="photo" class="form-control" accept="image/*">
                 @error('photo')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
