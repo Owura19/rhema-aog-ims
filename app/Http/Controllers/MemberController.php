@@ -9,9 +9,10 @@ use App\Rules\MemberPhoto;
 use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
 use App\Support\Members\MemberAudit;
+use App\Support\Members\MemberListQuery;
+use App\Support\Members\MemberRules;
 use App\Support\Members\MemberPhotos;
 use App\Support\Members\MissingDetails;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,21 +20,7 @@ class MemberController extends Controller
 {
     public function index(Request $request)
     {
-        $filtered = Member::query();
-
-        if ($request->filled('search')) {
-            $this->search($filtered, (string) $request->search);
-        }
-
-        // Filter by gender
-        if ($request->filled('gender')) {
-            $filtered->where('gender', $request->gender);
-        }
-
-        // Filter by member type
-        if ($request->filled('member_type')) {
-            $filtered->where('member_type', $request->member_type);
-        }
+        $filtered = MemberListQuery::filtered(array_map(fn ($value) => (string) $value, $request->only(['search', 'gender', 'member_type'])));
 
         $missing = $request->string('missing')->toString();
         $missing = array_key_exists($missing, MissingDetails::CHECKS) ? $missing : null;
@@ -41,11 +28,10 @@ class MemberController extends Controller
         // Looking for gaps starts with Active members; "all" asks for every status.
         $chosen = $request->string('status')->toString();
         $status = $chosen !== '' ? $chosen : ($missing ? 'Active' : '');
-        $withStatus = fn ($query, string $value) => $value === '' || $value === 'all' ? $query : $query->where('membership_status', $value);
 
-        $missingCounts = MissingDetails::counts($withStatus(clone $filtered, $chosen !== '' ? $chosen : 'Active'));
+        $missingCounts = MissingDetails::counts(MemberListQuery::withStatus(clone $filtered, $chosen !== '' ? $chosen : 'Active'));
 
-        $query = $withStatus($filtered->with('family')->latest(), $status);
+        $query = MemberListQuery::withStatus($filtered->with('family')->latest(), $status);
         if ($missing) {
             MissingDetails::filter($query, $missing);
         }
@@ -60,40 +46,6 @@ class MemberController extends Controller
         ];
 
         return view('members.index', compact('members', 'stats', 'status', 'missing', 'missingCounts'));
-    }
-
-    /**
-     * Name, member ID, envelope number, email or phone. A full name matches when every word
-     * is in one of the name fields; a phone matches however it was spaced.
-     */
-    private function search(Builder $query, string $search): void
-    {
-        $words = preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY);
-        $digits = preg_match('/^\+?[\d\s\-]+$/', trim($search)) ? preg_replace('/[\s\-]/', '', $search) : '';
-
-        $query->where(function (Builder $q) use ($search, $words, $digits) {
-            foreach (['first_name', 'last_name', 'other_name', 'member_id', 'envelope_number', 'email', 'phone'] as $column) {
-                $q->orWhere($column, 'like', "%{$search}%");
-            }
-
-            if (count($words) > 1) {
-                $q->orWhere(function (Builder $name) use ($words) {
-                    foreach ($words as $word) {
-                        $name->where(function (Builder $any) use ($word) {
-                            $any->where('first_name', 'like', "%{$word}%")
-                                ->orWhere('last_name', 'like', "%{$word}%")
-                                ->orWhere('other_name', 'like', "%{$word}%");
-                        });
-                    }
-                });
-            }
-
-            if (strlen($digits) >= 3) {
-                foreach (['phone', 'alt_phone'] as $column) {
-                    $q->orWhereRaw("REPLACE(REPLACE({$column}, ' ', ''), '-', '') LIKE ?", ["%{$digits}%"]);
-                }
-            }
-        });
     }
 
     public function create()
@@ -143,7 +95,7 @@ class MemberController extends Controller
 
         return redirect()->route('members.show', $member)
             ->with('success', "Member {$member->full_name} added successfully! ID: {$member->member_id}")
-            ->with('warning', $this->sharedEnvelopeWarning($member));
+            ->with('warning', MemberRules::sharedEnvelopeWarning($member));
     }
 
   public function show(Member $member)
@@ -186,39 +138,7 @@ class MemberController extends Controller
     // ── UPDATE ───────────────────────────────────────────────────
     public function update(Request $request, Member $member)
     {
-        // Only validated fields are saved: every field on the edit form needs a rule here.
-        // Length limits are deliberately loose, so older records can still be saved.
-        $validated = $request->validate([
-            'first_name'      => 'required|string|max:255',
-            'last_name'       => 'required|string|max:255',
-            'envelope_number' => 'nullable|string|max:50',
-            'other_name'      => 'nullable|string|max:255',
-            'emergency_contact_name'  => 'nullable|string|max:255',
-            'emergency_contact_phone' => 'nullable|string|max:255',
-            // Not nullable: the database requires a status.
-            'membership_status'       => 'sometimes|required|string|max:255|in:Active,Inactive,Visitor,Transferred,Deceased',
-            'date_joined'     => 'nullable|date',
-            'date_baptized'   => 'nullable|date',
-            'notes'           => 'nullable|string|max:16000',
-            'gender'          => 'nullable|in:Male,Female',
-            'date_of_birth'   => 'nullable|date',
-            'marital_status'  => 'nullable|in:Single,Married,Divorced,Widowed',
-            'phone'           => 'nullable|string|max:30',
-            'alt_phone'       => 'nullable|string|max:30',
-            // Unique in the database (deleted members included), apart from this member's own.
-            'email'           => ['nullable', 'email', 'max:255', \Illuminate\Validation\Rule::unique('members', 'email')->ignore($member->id)],
-            'residential_address' => 'nullable|string',
-            'digital_address' => 'nullable|string|max:100',
-            'occupation'      => 'nullable|string|max:255',
-            'employer'        => 'nullable|string|max:255',
-            'member_type'     => 'nullable|string',
-            'family_id'       => 'nullable|exists:families,id',
-            'family_role'     => 'nullable|string|max:50',
-            // The edit form has always had this field, but it was never validated or saved.
-            'fingerprint_id'  => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId($member->id)],
-            'photo'           => MemberPhoto::rules(),
-            'sms_opt_out'     => 'sometimes|boolean',   // "Do not send SMS"
-        ]);
+        $validated = $request->validate(MemberRules::forUpdate($member));
 
         $before = MemberAudit::snapshot($member);
 
@@ -232,7 +152,7 @@ class MemberController extends Controller
         return redirect()
             ->route('members.show', $member)
             ->with('success', "Member {$member->full_name} updated successfully.")
-            ->with('warning', $this->sharedEnvelopeWarning($member));
+            ->with('warning', MemberRules::sharedEnvelopeWarning($member));
     }
 
     // ── DELETE ───────────────────────────────────────────────────
@@ -249,22 +169,6 @@ class MemberController extends Controller
         return redirect()
             ->route('members.index')
             ->with('success', "Member {$name} deleted.");
-    }
-
-    /** Envelope numbers may be shared, but staff are told when one is. */
-    private function sharedEnvelopeWarning(Member $member): ?string
-    {
-        if ((string) $member->envelope_number === '') {
-            return null;
-        }
-
-        $others = Member::where('envelope_number', $member->envelope_number)->whereKeyNot($member->id)->orderBy('id')->get();
-        if ($others->isEmpty()) {
-            return null;
-        }
-
-        return "Envelope number {$member->envelope_number} is also held by "
-            . $others->map(fn (Member $other) => "{$other->full_name} ({$other->member_id})")->implode(', ') . '.';
     }
 
     /**

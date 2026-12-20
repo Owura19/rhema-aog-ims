@@ -144,6 +144,9 @@
                     <td>
                         <div style="display:flex; gap:6px;">
                             <a href="{{ route('members.show', $member) }}" class="btn-outline btn-sm" title="View"><i class="fas fa-eye"></i></a>
+                            @can('edit members')
+                            <a href="{{ route('members.complete', ['member' => $member] + array_filter(request()->only(\App\Support\Members\MemberListQuery::PARAMS), 'is_string')) }}" class="btn-outline btn-sm" title="Complete profile" aria-label="Complete profile"><i class="fas fa-user-pen"></i></a>
+                            @endcan
                             <a href="{{ route('members.edit', $member) }}" class="btn-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>
                             <form method="POST" action="{{ route('members.destroy', $member) }}" onsubmit="return confirm('Are you sure you want to remove {{ $member->full_name }}?')">
                                 @csrf @method('DELETE')

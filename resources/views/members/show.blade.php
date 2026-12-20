@@ -20,6 +20,11 @@
         <a href="{{ route('member-ledger.show', $member) }}" class="btn-outline" style="margin-right:8px;">
     <i class="fas fa-hand-holding-heart"></i> Giving Statement
 </a>
+        @can('edit members')
+        <a href="{{ route('members.complete', $member) }}" class="btn-outline" style="margin-right:8px;">
+            <i class="fas fa-user-pen"></i> Complete profile
+        </a>
+        @endcan
         <a href="{{ route('members.edit', $member) }}" class="btn-primary">
             <i class="fas fa-edit"></i> Edit Member
         </a>

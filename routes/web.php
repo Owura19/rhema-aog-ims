@@ -57,6 +57,10 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/members/{member}/app-login', [\App\Http\Controllers\MemberAppLoginController::class, 'destroy'])->name('members.app-login.destroy');
         Route::patch('/members/{member}', [MemberController::class, 'update']);
 
+        // "Complete profile": fill in what is missing, one member after another
+        Route::get('/members/{member}/complete', [\App\Http\Controllers\MemberCompleteController::class, 'edit'])->name('members.complete');
+        Route::put('/members/{member}/complete', [\App\Http\Controllers\MemberCompleteController::class, 'save'])->name('members.complete.save');
+
         // Member family relationships (buttons in members/show are gated by 'edit members')
         Route::post('/members/{member}/relationships', [\App\Http\Controllers\MemberRelationshipController::class, 'store'])->name('members.relationships.store');
         Route::delete('/members/{member}/relationships/{related}', [\App\Http\Controllers\MemberRelationshipController::class, 'destroy'])->name('members.relationships.destroy');
