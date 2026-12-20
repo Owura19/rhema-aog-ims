@@ -7,6 +7,30 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Rhema IMS: private files and backups
+
+Member photos and other private uploads are kept in `storage/app/private`. They are not in the
+database and not in Git, so a database backup alone does not cover them.
+
+- Back up `storage/app/private` **weekly**.
+- Back it up again **before any deploy that touches photos**.
+- Keep the copy somewhere other than the server, readable only by those allowed to see member records.
+- To restore, copy the folder back to `storage/app/private` and keep the web server's write permission on it.
+
+Photos uploaded before they became private are still on the public disk. After deploying, preview the
+move, then run it:
+
+```bash
+php artisan members:move-photos --dry-run
+php artisan members:move-photos
+```
+
+Back up `storage/app/public/members` first: the command removes each public file once its private copy
+is saved. Add `--delete-deleted` to also remove the photos of members deleted earlier.
+
+Photo uploads can be up to 8 MB, so PHP's `upload_max_filesize` and `post_max_size` (and the web
+server's request size limit) need to allow that.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
