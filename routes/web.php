@@ -60,6 +60,10 @@ Route::middleware(['auth'])->group(function () {
         // "Complete profile": fill in what is missing, one member after another
         Route::get('/members/{member}/complete', [\App\Http\Controllers\MemberCompleteController::class, 'edit'])->name('members.complete');
         Route::put('/members/{member}/complete', [\App\Http\Controllers\MemberCompleteController::class, 'save'])->name('members.complete.save');
+        Route::post('/members/{member}/complete/photo', [\App\Http\Controllers\MemberCompleteController::class, 'storePhoto'])
+            ->middleware('throttle:30,1,member-photo')->name('members.complete.photo');
+        Route::delete('/members/{member}/complete/photo', [\App\Http\Controllers\MemberCompleteController::class, 'removePhoto'])
+            ->middleware('throttle:30,1,member-photo')->name('members.complete.photo.remove');
 
         // Member family relationships (buttons in members/show are gated by 'edit members')
         Route::post('/members/{member}/relationships', [\App\Http\Controllers\MemberRelationshipController::class, 'store'])->name('members.relationships.store');

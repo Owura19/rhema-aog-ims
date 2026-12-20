@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances, member photos and change history, and the Att. Reports tabs (67 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances, member photos and change history, and the Att. Reports tabs (69 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -101,6 +101,8 @@ class RoutePermissionsTest extends TestCase
         // "Complete profile" — 'edit members'
         'members.complete'      => ['GET', ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'members.complete.save' => ['PUT', ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'members.complete.photo'        => ['POST',   ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'members.complete.photo.remove' => ['DELETE', ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
 
         // Loans — view/export: 'view finance' | create/edit/adjust/recalculate: 'edit finance'
         'loans.index'       => ['GET',  [],       [self::SUPER_ADMIN, self::OFFICE_STAFF]],
@@ -209,7 +211,7 @@ class RoutePermissionsTest extends TestCase
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(69, $expected);
+        $this->assertCount(71, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

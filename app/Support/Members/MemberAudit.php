@@ -14,6 +14,8 @@ final class MemberAudit
 {
     public const PHOTO_CHANGED = 'photo changed';
 
+    public const PHOTO_REMOVED = 'photo removed';
+
     /** Field => label. Anything not listed here is not recorded. */
     public const FIELDS = [
         'first_name'              => 'First name',
@@ -78,7 +80,7 @@ final class MemberAudit
             }
 
             if ($field === 'photo') {
-                [$old, $new] = [null, self::PHOTO_CHANGED];
+                [$old, $new] = [null, $new === null ? self::PHOTO_REMOVED : self::PHOTO_CHANGED];
             } elseif ($field === 'sms_opt_out') {
                 [$old, $new] = [$old ?? 'No', $new ?? 'No'];
             } elseif ($field === 'family_id') {

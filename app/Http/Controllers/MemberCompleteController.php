@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Family;
 use App\Models\Member;
+use App\Rules\MemberPhoto;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberListQuery;
+use App\Support\Members\MemberPhotos;
 use App\Support\Members\MemberRules;
 use App\Support\Members\MissingDetails;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -127,6 +130,47 @@ class MemberCompleteController extends Controller
 
         return redirect()->route('members.complete', ['member' => $next] + $queue)
             ->with('success', $message)->with('warning', $warning);
+    }
+
+    /** Saves a photo at once, apart from the form, so a form error can never lose it. */
+    public function storePhoto(Request $request, Member $member, MemberPhotos $photos): JsonResponse
+    {
+        // The add and edit pages' rules, except that here a file has to be sent.
+        $request->validate(['photo' => ['required', ...array_slice(MemberPhoto::rules(), 1)]]);
+
+        $path = $photos->store($request->file('photo')->getRealPath());
+        try {
+            $member = $this->setPhoto($member, $path, $photos);
+        } catch (\Throwable $e) {
+            $photos->delete($path);
+            throw $e;
+        }
+
+        return response()->json(['thumb' => MemberPhotos::url($member, 'thumb'), 'message' => 'Photo saved.']);
+    }
+
+    public function removePhoto(Member $member, MemberPhotos $photos): JsonResponse
+    {
+        $this->setPhoto($member, null, $photos);
+
+        return response()->json(['thumb' => null, 'message' => 'Photo removed.']);
+    }
+
+    /** Points the member at a new photo (or none), records it, then deletes the old files. */
+    private function setPhoto(Member $member, ?string $path, MemberPhotos $photos): Member
+    {
+        [$member, $old] = DB::transaction(function () use ($member, $path) {
+            $current = Member::lockForUpdate()->findOrFail($member->id);
+            $before = MemberAudit::snapshot($current);
+            $old = $current->photo;
+            $current->update(['photo' => $path]);
+            app(MemberAudit::class)->record($current, $before, 'profile');
+
+            return [$current, $old];
+        });
+        $photos->delete($old);
+
+        return $member;
     }
 
     /** The list filters carried in the address. Never read from the form, which has a "gender" of its own. */

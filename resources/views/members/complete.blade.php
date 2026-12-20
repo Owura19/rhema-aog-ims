@@ -51,6 +51,15 @@
     .cp-actions button { flex: 1; min-width: 150px; justify-content: center; padding: 14px; font-size: 15px; }
     .cp-find { display: flex; gap: 8px; margin-bottom: 16px; }
     .cp-find .form-control { flex: 1; min-width: 0; }
+    .cp [hidden] { display: none !important; }
+    .cp-buttons { display: flex; gap: 10px; }
+    .cp-buttons button { flex: 1; min-width: 0; justify-content: center; text-align: center; padding: 14px 10px; font-size: 15px; }
+    .cp-camera { margin-top: 14px; background: #0f172a; border-radius: 10px; overflow: hidden; }
+    .cp-camera-who { color: #fff; padding: 10px 14px; font-weight: 700; font-size: 16px; }
+    .cp-camera-who span { font-family: monospace; font-weight: 400; color: #cbd5e1; margin-left: 8px; }
+    .cp-camera video, .cp-camera img { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+    .cp-camera .cp-buttons { padding: 10px; }
+    .cp-camera .btn-outline { background: #fff; }
 </style>
 
 <div class="cp">
@@ -59,7 +68,7 @@
         @foreach($queue as $key => $value)
             <input type="hidden" name="{{ $key }}" value="{{ $value }}">
         @endforeach
-        <input type="search" name="find" value="{{ $find }}" class="form-control" placeholder="Find: name, ID, envelope, phone" aria-label="Find a member">
+        <input type="search" name="find" value="{{ $find }}" class="form-control" placeholder="Name, ID, envelope, phone" aria-label="Find a member">
         <button type="submit" class="btn-outline"><i class="fas fa-search"></i> Find</button>
     </form>
 
@@ -92,6 +101,42 @@
                     <a href="{{ route('members.show', $member) }}" style="font-size:13px;">View profile</a>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="card" id="cp-photo"
+         data-save="{{ route('members.complete.photo', $member) }}"
+         data-remove="{{ route('members.complete.photo.remove', $member) }}"
+         data-name="{{ $member->full_name }}"
+         data-initial="{{ strtoupper(substr($member->first_name, 0, 1)) }}">
+        <div class="card-body">
+            <div class="cp-buttons">
+                <button type="button" id="cp-take" class="btn-primary"><i class="fas fa-camera"></i> Take photo</button>
+                <button type="button" id="cp-choose" class="btn-outline"><i class="fas fa-image"></i> Choose from phone/computer</button>
+            </div>
+            {{-- No "capture" attribute: a phone then offers camera, gallery and files. --}}
+            <input type="file" id="cp-file" accept="image/*" hidden>
+
+            <div id="cp-camera" class="cp-camera" hidden>
+                <div class="cp-camera-who">{{ $member->full_name }}<span>{{ $member->member_id }}</span></div>
+                <video id="cp-video" autoplay playsinline muted></video>
+                <img id="cp-shot" alt="The picture just taken" hidden>
+                <div id="cp-live-buttons" class="cp-buttons">
+                    <button type="button" id="cp-switch" class="btn-outline"><i class="fas fa-rotate"></i> Switch camera</button>
+                    <button type="button" id="cp-capture" class="btn-primary"><i class="fas fa-circle-dot"></i> Capture</button>
+                    <button type="button" class="btn-outline" data-cp-cancel>Cancel</button>
+                </div>
+                <div id="cp-shot-buttons" class="cp-buttons" hidden>
+                    <button type="button" id="cp-retake" class="btn-outline">Retake</button>
+                    <button type="button" id="cp-use" class="btn-primary"><i class="fas fa-check"></i> Use photo</button>
+                    <button type="button" class="btn-outline" data-cp-cancel>Cancel</button>
+                </div>
+            </div>
+
+            <div id="cp-status" role="status" aria-live="polite" style="margin-top:10px; font-size:14px; font-weight:600;"></div>
+            <button type="button" id="cp-remove" style="background:none; border:none; color:#dc2626; cursor:pointer; padding:6px 0; font-size:13px;" @if(! $member->photo) hidden @endif>
+                <i class="fas fa-trash"></i> Remove photo
+            </button>
         </div>
     </div>
 
@@ -159,5 +204,7 @@
         </div>
     </form>
 </div>
+
+<script src="{{ asset('js/member-photo.js') }}?v={{ filemtime(public_path('js/member-photo.js')) }}"></script>
 
 @endsection
