@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Member;
+use App\Models\MemberChange;
 use App\Models\Family;
 use App\Rules\MemberPhoto;
 use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
+use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberPhotos;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MemberController extends Controller
 {
@@ -92,7 +95,12 @@ class MemberController extends Controller
 
         $validated['created_by'] = auth()->id();
 
-        $member = $this->saveWithPhoto($request, $validated, null, fn (array $data) => Member::create($data));
+        $member = $this->saveWithPhoto($request, $validated, null, fn (array $data) => DB::transaction(function () use ($data) {
+            $member = Member::create($data);
+            app(MemberAudit::class)->record($member, null, 'add');
+
+            return $member;
+        }));
 
         return redirect()->route('members.show', $member)
             ->with('success', "Member {$member->full_name} added successfully! ID: {$member->member_id}");
@@ -118,6 +126,14 @@ class MemberController extends Controller
         $attendance = auth()->user()?->can('view attendance') ? app(\App\Services\Attendance\AttendanceReports::class)->recordFor($member) : null;
 
         return view('members.show', compact('member', 'otherMembers', 'appAccess', 'attendance'));
+    }
+
+    // ── CHANGE HISTORY (Super Admin) ─────────────────────────────
+    public function changes(Member $member)
+    {
+        $changes = MemberChange::where('member_id', $member->id)->orderByDesc('id')->paginate(50);
+
+        return view('members.changes', compact('member', 'changes'));
     }
 
     // ── EDIT FORM ────────────────────────────────────────────────
@@ -163,11 +179,14 @@ class MemberController extends Controller
             'sms_opt_out'     => 'sometimes|boolean',   // "Do not send SMS"
         ]);
 
-        $this->saveWithPhoto($request, $validated, $member->photo, function (array $data) use ($member) {
+        $before = MemberAudit::snapshot($member);
+
+        $this->saveWithPhoto($request, $validated, $member->photo, fn (array $data) => DB::transaction(function () use ($member, $data, $before) {
             $member->update($data);
+            app(MemberAudit::class)->record($member, $before, 'edit');
 
             return $member;
-        });
+        }));
 
         return redirect()
             ->route('members.show', $member)

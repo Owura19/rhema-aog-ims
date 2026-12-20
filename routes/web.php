@@ -61,6 +61,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/members/{member}/relationships', [\App\Http\Controllers\MemberRelationshipController::class, 'store'])->name('members.relationships.store');
         Route::delete('/members/{member}/relationships/{related}', [\App\Http\Controllers\MemberRelationshipController::class, 'destroy'])->name('members.relationships.destroy');
     });
+    // Who changed which member field: Super Admin only
+    Route::middleware('role:Super Admin')->group(function () {
+        Route::get('/members/{member}/changes', [MemberController::class, 'changes'])->name('members.changes');
+    });
     Route::middleware('permission:delete members')->group(function () {
         Route::delete('/members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
     });

@@ -12,6 +12,11 @@
         <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-top:4px;">{{ $member->full_name }}</h2>
     </div>
     <div class="toolbar">
+        @role('Super Admin')
+        <a href="{{ route('members.changes', $member) }}" class="btn-outline" style="margin-right:8px;">
+            <i class="fas fa-clock-rotate-left"></i> Change History
+        </a>
+        @endrole
         <a href="{{ route('member-ledger.show', $member) }}" class="btn-outline" style="margin-right:8px;">
     <i class="fas fa-hand-holding-heart"></i> Giving Statement
 </a>
