@@ -59,9 +59,10 @@
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Search name, ID, envelope, email, phone..." class="form-control" style="width:280px;">
             <select name="status" class="form-control" style="width:160px;">
                 <option value="">All Statuses</option>
-                @foreach(['Active','Inactive','Visitor','Transferred','Deceased'] as $status)
-                    <option value="{{ $status }}" {{ request('status') == $status ? 'selected' : '' }}>{{ $status }}</option>
+                @foreach(['Active','Inactive','Visitor','Transferred','Deceased'] as $option)
+                    <option value="{{ $option }}" {{ $status === $option ? 'selected' : '' }}>{{ $option }}</option>
                 @endforeach
+                <option value="all" {{ $status === 'all' ? 'selected' : '' }}>Every status (with Missing)</option>
             </select>
             <select name="gender" class="form-control" style="width:130px;">
                 <option value="">All Genders</option>
@@ -74,8 +75,14 @@
                     <option value="{{ $type }}" {{ request('member_type') == $type ? 'selected' : '' }}>{{ $type }}</option>
                 @endforeach
             </select>
+            <select name="missing" class="form-control" style="width:220px;" aria-label="Missing">
+                <option value="">Missing…</option>
+                @foreach(\App\Support\Members\MissingDetails::CHECKS as $key => [$label])
+                    <option value="{{ $key }}" {{ $missing === $key ? 'selected' : '' }}>{{ $label }} ({{ $missingCounts[$key] }})</option>
+                @endforeach
+            </select>
             <button type="submit" class="btn-primary"><i class="fas fa-search"></i> Search</button>
-            @if(request()->hasAny(['search','status','gender','member_type']))
+            @if(request()->hasAny(['search','status','gender','member_type','missing']))
                 <a href="{{ route('members.index') }}" class="btn-outline"><i class="fas fa-times"></i> Clear</a>
             @endif
         </form>
@@ -150,8 +157,8 @@
                     <td colspan="8" style="text-align:center; padding:60px; color:#94a3b8;">
                         <i class="fas fa-users" style="font-size:48px; display:block; margin-bottom:16px;"></i>
                         <div style="font-size:16px; font-weight:600; margin-bottom:8px;">No members found</div>
-                        <div style="margin-bottom:20px;">{{ request()->hasAny(['search','status','gender','member_type']) ? 'Try adjusting your search filters.' : 'Get started by adding your first member.' }}</div>
-                        @if(!request()->hasAny(['search','status','gender','member_type']))
+                        <div style="margin-bottom:20px;">{{ request()->hasAny(['search','status','gender','member_type','missing']) ? 'Try adjusting your search filters.' : 'Get started by adding your first member.' }}</div>
+                        @if(!request()->hasAny(['search','status','gender','member_type','missing']))
                             <a href="{{ route('members.create') }}" class="btn-primary"><i class="fas fa-user-plus"></i> Add First Member</a>
                         @endif
                     </td>

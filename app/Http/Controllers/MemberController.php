@@ -10,6 +10,8 @@ use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberPhotos;
+use App\Support\Members\MissingDetails;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,34 +19,35 @@ class MemberController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Member::with('family')->latest();
+        $filtered = Member::query();
 
-        // Search
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('member_id', 'like', "%{$search}%")
-                  ->orWhere('envelope_number', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            $query->where('membership_status', $request->status);
+            $this->search($filtered, (string) $request->search);
         }
 
         // Filter by gender
         if ($request->filled('gender')) {
-            $query->where('gender', $request->gender);
+            $filtered->where('gender', $request->gender);
         }
 
         // Filter by member type
         if ($request->filled('member_type')) {
-            $query->where('member_type', $request->member_type);
+            $filtered->where('member_type', $request->member_type);
+        }
+
+        $missing = $request->string('missing')->toString();
+        $missing = array_key_exists($missing, MissingDetails::CHECKS) ? $missing : null;
+
+        // Looking for gaps starts with Active members; "all" asks for every status.
+        $chosen = $request->string('status')->toString();
+        $status = $chosen !== '' ? $chosen : ($missing ? 'Active' : '');
+        $withStatus = fn ($query, string $value) => $value === '' || $value === 'all' ? $query : $query->where('membership_status', $value);
+
+        $missingCounts = MissingDetails::counts($withStatus(clone $filtered, $chosen !== '' ? $chosen : 'Active'));
+
+        $query = $withStatus($filtered->with('family')->latest(), $status);
+        if ($missing) {
+            MissingDetails::filter($query, $missing);
         }
 
         $members = $query->paginate(20)->withQueryString();
@@ -56,7 +59,41 @@ class MemberController extends Controller
             'inactive' => Member::where('membership_status', 'Inactive')->count(),
         ];
 
-        return view('members.index', compact('members', 'stats'));
+        return view('members.index', compact('members', 'stats', 'status', 'missing', 'missingCounts'));
+    }
+
+    /**
+     * Name, member ID, envelope number, email or phone. A full name matches when every word
+     * is in one of the name fields; a phone matches however it was spaced.
+     */
+    private function search(Builder $query, string $search): void
+    {
+        $words = preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY);
+        $digits = preg_match('/^\+?[\d\s\-]+$/', trim($search)) ? preg_replace('/[\s\-]/', '', $search) : '';
+
+        $query->where(function (Builder $q) use ($search, $words, $digits) {
+            foreach (['first_name', 'last_name', 'other_name', 'member_id', 'envelope_number', 'email', 'phone'] as $column) {
+                $q->orWhere($column, 'like', "%{$search}%");
+            }
+
+            if (count($words) > 1) {
+                $q->orWhere(function (Builder $name) use ($words) {
+                    foreach ($words as $word) {
+                        $name->where(function (Builder $any) use ($word) {
+                            $any->where('first_name', 'like', "%{$word}%")
+                                ->orWhere('last_name', 'like', "%{$word}%")
+                                ->orWhere('other_name', 'like', "%{$word}%");
+                        });
+                    }
+                });
+            }
+
+            if (strlen($digits) >= 3) {
+                foreach (['phone', 'alt_phone'] as $column) {
+                    $q->orWhereRaw("REPLACE(REPLACE({$column}, ' ', ''), '-', '') LIKE ?", ["%{$digits}%"]);
+                }
+            }
+        });
     }
 
     public function create()
