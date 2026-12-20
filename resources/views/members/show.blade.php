@@ -34,7 +34,7 @@
         <div class="card">
             <div class="card-body" style="text-align:center; padding:32px 24px;">
                 @if($member->photo)
-                    <img src="{{ asset('storage/'.$member->photo) }}" style="width:100px; height:100px; border-radius:50%; object-fit:cover; border:4px solid #e2e8f0; margin-bottom:16px;">
+                    <img src="{{ $member->photo_url }}" alt="" style="width:100px; height:100px; border-radius:50%; object-fit:cover; border:4px solid #e2e8f0; margin-bottom:16px;">
                 @else
                     <div style="width:100px; height:100px; border-radius:50%; background:var(--primary); display:flex; align-items:center; justify-content:center; color:#fff; font-size:36px; font-weight:700; margin:0 auto 16px;">
                         {{ strtoupper(substr($member->first_name,0,1)) }}

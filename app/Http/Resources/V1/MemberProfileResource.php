@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Support\Members\MemberPhotos;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -40,7 +41,7 @@ class MemberProfileResource extends JsonResource
             'date_joined'         => $this->date_joined?->toDateString(),
             'date_baptized'       => $this->date_baptized?->toDateString(),
             // The model's photo_url falls back to a default avatar; the app wants null instead.
-            'photo_url'           => $this->photo ? asset('storage/' . $this->photo) : null,
+            'photo_url'           => $this->photo ? MemberPhotos::signedUrl($this->resource) : null,
             'family'              => $this->family ? [
                 'name' => $this->family->family_name,
                 'role' => $this->family_role,

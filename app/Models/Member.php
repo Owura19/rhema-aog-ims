@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Members\MemberPhotos;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -85,7 +86,7 @@ class Member extends Model
     public function getPhotoUrlAttribute(): string
     {
         return $this->photo
-            ? asset('storage/' . $this->photo)
+            ? MemberPhotos::url($this)
             : asset('images/default-avatar.png');
     }
 
@@ -97,6 +98,14 @@ class Member extends Model
         static::saving(function (Member $member) {
             if ($member->isDirty('sms_opt_out')) {
                 $member->sms_opted_out_at = $member->sms_opt_out ? now() : null;
+            }
+        });
+
+        // A deleted member's photo files go at once.
+        static::deleted(function (Member $member) {
+            if ($member->photo) {
+                app(MemberPhotos::class)->delete($member->photo);
+                $member->forceFill(['photo' => null])->saveQuietly();
             }
         });
 

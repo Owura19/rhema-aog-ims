@@ -45,6 +45,7 @@ class MeProfileTest extends TestCase
             'notes'                   => 'Staff-only note about this member',
         ]);
 
+        $this->freezeSecond();   // the photo link carries its expiry time
         $response = $this->api('GET', '/me/profile')->assertOk();
 
         $response->assertExactJson(['data' => [
@@ -67,7 +68,7 @@ class MeProfileTest extends TestCase
             'emergency_contact'   => ['name' => 'Kojo Mensah', 'phone' => '0201234567'],
             'date_joined'         => '2015-01-11',
             'date_baptized'       => '2016-06-05',
-            'photo_url'           => asset('storage/members/ama.jpg'),
+            'photo_url'           => \App\Support\Members\MemberPhotos::signedUrl($this->me),
             'family'              => ['name' => 'Mensah Family', 'role' => 'Mother'],
         ]]);
 

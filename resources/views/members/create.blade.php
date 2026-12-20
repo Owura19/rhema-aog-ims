@@ -78,7 +78,7 @@
 
             <div>
                 <label class="form-label">Photo</label>
-                <input type="file" name="photo" class="form-control" accept="image/*">
+                <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png,image/webp">
                 @error('photo')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 

@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Member;
 use App\Models\Family;
+use App\Rules\MemberPhoto;
 use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
+use App\Support\Members\MemberPhotos;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class MemberController extends Controller
 {
@@ -86,17 +87,12 @@ class MemberController extends Controller
             'family_role'             => 'nullable|string|max:50',
             'fingerprint_id'          => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId()],
             'notes'                   => 'nullable|string',
-            'photo'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+            'photo'                   => MemberPhoto::rules(),
         ]);
-
-        // Handle photo upload
-        if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('members/photos', 'public');
-        }
 
         $validated['created_by'] = auth()->id();
 
-        $member = Member::create($validated);
+        $member = $this->saveWithPhoto($request, $validated, null, fn (array $data) => Member::create($data));
 
         return redirect()->route('members.show', $member)
             ->with('success', "Member {$member->full_name} added successfully! ID: {$member->member_id}");
@@ -163,16 +159,15 @@ class MemberController extends Controller
             'family_role'     => 'nullable|string|max:50',
             // The edit form has always had this field, but it was never validated or saved.
             'fingerprint_id'  => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId($member->id)],
-            'photo'           => 'nullable|image|max:4096',
+            'photo'           => MemberPhoto::rules(),
             'sms_opt_out'     => 'sometimes|boolean',   // "Do not send SMS"
         ]);
 
-        // Handle photo upload if a new one is provided
-        if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('members', 'public');
-        }
+        $this->saveWithPhoto($request, $validated, $member->photo, function (array $data) use ($member) {
+            $member->update($data);
 
-        $member->update($validated);
+            return $member;
+        });
 
         return redirect()
             ->route('members.show', $member)
@@ -193,5 +188,31 @@ class MemberController extends Controller
         return redirect()
             ->route('members.index')
             ->with('success', "Member {$name} deleted.");
+    }
+
+    /**
+     * Saves the member with any uploaded photo. The new files are written first and the old
+     * ones removed only after the record points at the new ones; if saving fails, the new
+     * files are removed again.
+     */
+    private function saveWithPhoto(Request $request, array $data, ?string $oldPhoto, \Closure $save): Member
+    {
+        unset($data['photo']);
+        if (! $request->hasFile('photo')) {
+            return $save($data);
+        }
+
+        $photos = app(MemberPhotos::class);
+        $data['photo'] = $photos->store($request->file('photo')->getRealPath());
+
+        try {
+            $member = $save($data);
+        } catch (\Throwable $e) {
+            $photos->delete($data['photo']);
+            throw $e;
+        }
+        $photos->delete($oldPhoto);
+
+        return $member;
     }
 }

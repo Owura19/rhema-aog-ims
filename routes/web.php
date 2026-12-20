@@ -67,6 +67,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view members')->group(function () {
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');
         Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
+        Route::get('/members/{member}/photo/{variant?}', [\App\Http\Controllers\MemberPhotoController::class, 'show'])
+            ->where('variant', 'full|thumb')->name('members.photo');
 
     // ─── MEMBER MESSAGES (leadership side) ───────────────────────
     Route::middleware('permission:view members')->group(function () {

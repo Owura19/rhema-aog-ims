@@ -102,7 +102,7 @@
                     <td>
                         <div style="display:flex; align-items:center; gap:10px;">
                             @if($member->photo)
-                                <img src="{{ asset('storage/'.$member->photo) }}" class="member-avatar">
+                                <img src="{{ \App\Support\Members\MemberPhotos::url($member, 'thumb') }}" class="member-avatar" style="object-fit:cover;" loading="lazy" alt="">
                             @else
                                 <div class="member-avatar-placeholder">{{ strtoupper(substr($member->first_name,0,1)) }}</div>
                             @endif

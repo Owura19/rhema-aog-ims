@@ -94,7 +94,7 @@ class MemberEditFormTest extends TestCase
 
     public function test_every_field_on_the_edit_form_is_saved(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $member = $this->member();
         $form = $this->fullForm();
 
@@ -110,7 +110,7 @@ class MemberEditFormTest extends TestCase
         }
         $this->assertSame($expected, $saved);
         $this->assertNotNull($member->photo);
-        Storage::disk('public')->assertExists($member->photo);
+        Storage::disk('local')->assertExists($member->photo);
     }
 
     public static function leavingStatuses(): array

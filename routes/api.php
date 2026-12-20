@@ -65,6 +65,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware(['signed:relative', 'throttle:community-photos'])
         ->name('community.photos.show');
 
+    // Member profile photo: signed links only (see MemberPhotos::signedUrl).
+    Route::get('/members/{member}/photo', [\App\Http\Controllers\Api\V1\MemberPhotoController::class, 'show'])
+        ->where('member', '[0-9]{1,18}')
+        ->middleware('signed:relative')
+        ->name('members.photo');
+
     // ── Member self-activation and phone login ──────────────────────────
     Route::prefix('auth')->name('auth.')->group(function () {
         // Phone-based: 5/min per normalised phone, 100/min per IP (plus SMS caps in the controller).
