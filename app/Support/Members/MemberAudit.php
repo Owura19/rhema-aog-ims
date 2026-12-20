@@ -39,6 +39,7 @@ final class MemberAudit
         'family_id'               => 'Family',
         'family_role'             => 'Role in family',
         'fingerprint_id'          => 'Fingerprint ID',
+        'envelope_number'         => 'Envelope number',
         'sms_opt_out'             => 'Do not send SMS',
         'notes'                   => 'Notes',
     ];

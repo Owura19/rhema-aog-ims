@@ -26,6 +26,7 @@ class MemberController extends Controller
                 $q->where('first_name', 'like', "%{$search}%")
                   ->orWhere('last_name', 'like', "%{$search}%")
                   ->orWhere('member_id', 'like', "%{$search}%")
+                  ->orWhere('envelope_number', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('phone', 'like', "%{$search}%");
             });
@@ -69,6 +70,7 @@ class MemberController extends Controller
         $validated = $request->validate([
             'first_name'              => 'required|string|max:255',
             'last_name'               => 'required|string|max:255',
+            'envelope_number'         => 'nullable|string|max:50',
             'other_name'              => 'nullable|string|max:255',
             'email'                   => 'nullable|email|unique:members,email',
             'phone'                   => 'nullable|string|max:20',
@@ -103,7 +105,8 @@ class MemberController extends Controller
         }));
 
         return redirect()->route('members.show', $member)
-            ->with('success', "Member {$member->full_name} added successfully! ID: {$member->member_id}");
+            ->with('success', "Member {$member->full_name} added successfully! ID: {$member->member_id}")
+            ->with('warning', $this->sharedEnvelopeWarning($member));
     }
 
   public function show(Member $member)
@@ -151,6 +154,7 @@ class MemberController extends Controller
         $validated = $request->validate([
             'first_name'      => 'required|string|max:255',
             'last_name'       => 'required|string|max:255',
+            'envelope_number' => 'nullable|string|max:50',
             'other_name'      => 'nullable|string|max:255',
             'emergency_contact_name'  => 'nullable|string|max:255',
             'emergency_contact_phone' => 'nullable|string|max:255',
@@ -159,9 +163,9 @@ class MemberController extends Controller
             'date_joined'     => 'nullable|date',
             'date_baptized'   => 'nullable|date',
             'notes'           => 'nullable|string|max:16000',
-            'gender'          => 'nullable|string',
+            'gender'          => 'nullable|in:Male,Female',
             'date_of_birth'   => 'nullable|date',
-            'marital_status'  => 'nullable|string',
+            'marital_status'  => 'nullable|in:Single,Married,Divorced,Widowed',
             'phone'           => 'nullable|string|max:30',
             'alt_phone'       => 'nullable|string|max:30',
             // Unique in the database (deleted members included), apart from this member's own.
@@ -190,7 +194,8 @@ class MemberController extends Controller
 
         return redirect()
             ->route('members.show', $member)
-            ->with('success', "Member {$member->full_name} updated successfully.");
+            ->with('success', "Member {$member->full_name} updated successfully.")
+            ->with('warning', $this->sharedEnvelopeWarning($member));
     }
 
     // ── DELETE ───────────────────────────────────────────────────
@@ -207,6 +212,22 @@ class MemberController extends Controller
         return redirect()
             ->route('members.index')
             ->with('success', "Member {$name} deleted.");
+    }
+
+    /** Envelope numbers may be shared, but staff are told when one is. */
+    private function sharedEnvelopeWarning(Member $member): ?string
+    {
+        if ((string) $member->envelope_number === '') {
+            return null;
+        }
+
+        $others = Member::where('envelope_number', $member->envelope_number)->whereKeyNot($member->id)->orderBy('id')->get();
+        if ($others->isEmpty()) {
+            return null;
+        }
+
+        return "Envelope number {$member->envelope_number} is also held by "
+            . $others->map(fn (Member $other) => "{$other->full_name} ({$other->member_id})")->implode(', ') . '.';
     }
 
     /**

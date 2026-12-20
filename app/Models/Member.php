@@ -13,6 +13,7 @@ class Member extends Model
 
     protected $fillable = [
         'member_id',
+        'envelope_number',
         'first_name',
         'last_name',
         'other_name',

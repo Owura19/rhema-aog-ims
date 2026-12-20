@@ -68,6 +68,7 @@
                         <option value="{{ $status }}" {{ old('marital_status', $member->marital_status) == $status ? 'selected' : '' }}>{{ $status }}</option>
                     @endforeach
                 </select>
+                @error('marital_status')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
@@ -209,6 +210,12 @@
                         <option value="{{ $role }}" {{ old('family_role', $member->family_role) == $role ? 'selected' : '' }}>{{ $role }}</option>
                     @endforeach
                 </select>
+            </div>
+
+            <div>
+                <label class="form-label">Envelope Number</label>
+                <input type="text" name="envelope_number" value="{{ old('envelope_number', $member->envelope_number) }}" maxlength="50" class="form-control {{ $errors->has('envelope_number') ? 'is-invalid' : '' }}">
+                @error('envelope_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>

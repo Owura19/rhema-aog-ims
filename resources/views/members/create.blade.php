@@ -204,6 +204,12 @@
             </div>
 
             <div>
+                <label class="form-label">Envelope Number</label>
+                <input type="text" name="envelope_number" value="{{ old('envelope_number') }}" maxlength="50" class="form-control {{ $errors->has('envelope_number') ? 'is-invalid' : '' }}">
+                @error('envelope_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+
+            <div>
                 <label class="form-label">Fingerprint Device ID</label>
                 <input type="number" name="fingerprint_id" value="{{ old('fingerprint_id') }}" class="form-control" placeholder="ZKTeco user ID">
                 <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Assigned after fingerprint enrollment on device</div>
