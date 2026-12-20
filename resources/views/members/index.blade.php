@@ -56,7 +56,7 @@
     <!-- Filters -->
     <div style="padding:16px 24px; border-bottom:1px solid #f1f5f9; background:#f8fafc;">
         <form method="GET" action="{{ route('members.index') }}" class="filter-bar" style="align-items:center;">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search name, ID, envelope, email, phone..." class="form-control" style="width:280px;">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, ID, envelope, email, phone" class="form-control" style="width:360px; max-width:100%;">
             <select name="status" class="form-control" style="width:160px;">
                 <option value="">All Statuses</option>
                 @foreach(['Active','Inactive','Visitor','Transferred','Deceased'] as $option)

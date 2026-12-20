@@ -59,6 +59,7 @@
 
 <div class="card">
     <div style="overflow-x:auto;">
+        @php($faces = \App\Models\Member::whereIn('id', array_column($rows, 'id'))->get(['id', 'first_name', 'photo', 'deleted_at'])->keyBy('id'))
         <table class="table">
             <thead>
                 <tr>
@@ -75,7 +76,12 @@
                 @forelse($rows as $row)
                 <tr>
                     <td style="font-family:monospace; font-size:12px;">{{ $row['member_id'] }}</td>
-                    <td><a href="{{ route('members.show', $row['id']) }}" style="font-weight:600; color:#2563eb; text-decoration:none;">{{ $row['name'] }}</a></td>
+                    <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            @include('members._avatar', ['member' => $faces->get($row['id']), 'name' => $row['name']])
+                            <a href="{{ route('members.show', $row['id']) }}" style="font-weight:600; color:#2563eb; text-decoration:none;">{{ $row['name'] }}</a>
+                        </div>
+                    </td>
                     <td style="font-weight:700;">{{ $row['attended'] }}</td>
                     <td style="color:#64748b;">{{ $row['eligible'] }}</td>
                     <td>{{ $row['percent'] === null ? '—' : $row['percent'] . '%' }}</td>

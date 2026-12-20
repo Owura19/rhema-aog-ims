@@ -48,6 +48,8 @@
 
 <div class="card">
     <div style="overflow-x:auto;">
+        {{-- These rows carry the member code, not the database id. --}}
+        @php($faces = \App\Models\Member::whereIn('member_id', array_column($rows, 'member_id'))->get(['id', 'member_id', 'first_name', 'photo', 'deleted_at'])->keyBy('member_id'))
         <table class="table">
             <thead>
                 <tr>
@@ -64,7 +66,12 @@
                 @forelse($rows as $row)
                 <tr>
                     <td style="font-family:monospace; font-size:12px;">{{ $row['member_id'] }}</td>
-                    <td style="font-weight:600;">{{ $row['name'] }}</td>
+                    <td>
+                        <div style="display:flex; align-items:center; gap:10px; font-weight:600;">
+                            @include('members._avatar', ['member' => $faces->get($row['member_id']), 'name' => $row['name']])
+                            {{ $row['name'] }}
+                        </div>
+                    </td>
                     <td>{{ $row['phone'] ?: '—' }}</td>
                     <td>{{ $row['alt_phone'] ?: '—' }}</td>
                     <td style="font-size:13px; color:#64748b;">{{ $row['cell_groups'] ?: '—' }}</td>
