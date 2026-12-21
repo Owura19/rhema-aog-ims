@@ -9,6 +9,9 @@
         <i class="fas fa-arrow-left"></i> Back to Members
     </a>
     <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-top:4px;">Families</h2>
+    @role('Super Admin')
+        <a href="{{ route('families.changes') }}" style="font-size:13px; color:#2563eb;">Change history</a>
+    @endrole
     <div style="font-size:13px; color:#64748b;">A family is a household: who lives together and how they are related at home. Name it “Surname Family”, for example “Mensah Family”.</div>
 </div>
 

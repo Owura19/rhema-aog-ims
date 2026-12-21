@@ -22,7 +22,7 @@
                 <tr>
                     <td style="white-space:nowrap; font-size:13px;">{{ $change->created_at?->format('M d, Y H:i') }}</td>
                     <td style="font-size:13px;">{{ $change->user_name ?? '—' }}</td>
-                    <td style="font-weight:600;">{{ \App\Support\Members\MemberAudit::FIELDS[$change->field] ?? $change->field }}</td>
+                    <td style="font-weight:600;">{{ \App\Support\Members\MemberAudit::label($change->field) }}</td>
                     <td style="font-size:13px; white-space:pre-line; word-break:break-word;">{{ $change->old_value ?? '—' }}</td>
                     <td style="font-size:13px; white-space:pre-line; word-break:break-word;">{{ $change->new_value ?? '—' }}</td>
                 </tr>

@@ -46,6 +46,14 @@ final class MemberAudit
         'notes'                   => 'Notes',
     ];
 
+    /** Fields recorded by other screens (not part of snapshot()), with their labels. */
+    public const EXTRA = ['relationship' => 'Family relationship'];
+
+    public static function label(string $field): string
+    {
+        return self::FIELDS[$field] ?? self::EXTRA[$field] ?? $field;
+    }
+
     /** @return array<string, ?string> the audited fields as they are now; blank and "not set" are both null */
     public static function snapshot(Member $member): array
     {

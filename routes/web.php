@@ -85,6 +85,7 @@ Route::middleware(['auth'])->group(function () {
     // Who changed which member field: Super Admin only
     Route::middleware('role:Super Admin')->group(function () {
         Route::get('/members/{member}/changes', [MemberController::class, 'changes'])->name('members.changes');
+        Route::get('/families/changes', [\App\Http\Controllers\FamilyController::class, 'changes'])->name('families.changes');
     });
     Route::middleware('permission:delete members')->group(function () {
         Route::delete('/members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Member;
 use App\Models\MemberRelationship;
+use App\Support\Families\FamilyAudit;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class MemberRelationshipController extends Controller
@@ -23,12 +25,20 @@ class MemberRelationshipController extends Controller
             return back()->with('error', 'A member cannot be related to themselves.');
         }
 
-        MemberRelationship::link(
-            $member->id,
-            (int) $validated['related_member_id'],
-            $validated['type'],
-            $validated['label'] ?? null
-        );
+        $related = Member::withTrashed()->findOrFail((int) $validated['related_member_id']);
+        $isNew = ! MemberRelationship::where(['member_id' => $member->id, 'related_member_id' => $related->id, 'type' => $validated['type']])->exists();
+
+        DB::transaction(function () use ($member, $related, $validated, $isNew) {
+            MemberRelationship::link(
+                $member->id,
+                $related->id,
+                $validated['type'],
+                $validated['label'] ?? null
+            );
+            if ($isNew) {
+                FamilyAudit::relationshipAdded($member, $related, $validated['type']);
+            }
+        });
 
         return back()->with('success', 'Relationship added.');
     }
@@ -38,7 +48,13 @@ class MemberRelationshipController extends Controller
      */
     public function destroy(Member $member, Member $related)
     {
-        MemberRelationship::unlink($member->id, $related->id);
+        DB::transaction(function () use ($member, $related) {
+            $existing = MemberRelationship::where('member_id', $member->id)->where('related_member_id', $related->id)->get();
+            MemberRelationship::unlink($member->id, $related->id);
+            foreach ($existing as $link) {
+                FamilyAudit::relationshipRemoved($member, $related, $link->type);
+            }
+        });
 
         return back()->with('success', 'Relationship removed.');
     }

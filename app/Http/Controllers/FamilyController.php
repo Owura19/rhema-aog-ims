@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Family;
+use App\Models\FamilyChange;
+use App\Support\Families\FamilyAudit;
 use App\Support\Families\FamilyNames;
 use App\Support\Families\Household;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -38,7 +41,12 @@ class FamilyController extends Controller
             return back()->withInput()->withErrors(['family_name' => FamilyNames::warning($name, $other)])->with('duplicate', true);
         }
 
-        $family = Family::create(['family_name' => $name, 'created_by' => auth()->id()]);
+        $family = DB::transaction(function () use ($name) {
+            $family = Family::create(['family_name' => $name, 'created_by' => auth()->id()]);
+            FamilyAudit::created($family);
+
+            return $family;
+        });
 
         return redirect()->route('families.show', $family)->with('success', "Family “{$family->family_name}” created.");
     }
@@ -48,6 +56,14 @@ class FamilyController extends Controller
         $members = $family->members()->orderBy('first_name')->orderBy('last_name')->get();
 
         return view('families.show', compact('family', 'members'));
+    }
+
+    /** Who created, renamed or deleted which family (Super Admin only). */
+    public function changes(): View
+    {
+        $changes = FamilyChange::orderByDesc('id')->paginate(50);
+
+        return view('families.changes', compact('changes'));
     }
 
     /** Head, spouse, children and others. Adults show a photo (for those who may view members); under-18s are names only. */
@@ -70,7 +86,11 @@ class FamilyController extends Controller
             return back()->withInput()->withErrors(['family_name' => FamilyNames::warning($name, $other)])->with('duplicate', true);
         }
 
-        $family->update(['family_name' => $name]);
+        DB::transaction(function () use ($family, $name) {
+            $old = $family->family_name;
+            $family->update(['family_name' => $name]);
+            FamilyAudit::renamed($family, $old);
+        });
 
         return redirect()->route('families.show', $family)->with('success', 'Family renamed.');
     }
@@ -83,7 +103,10 @@ class FamilyController extends Controller
                 . '. Move them to another family (or take them out of this one) first.');
         }
 
-        $family->delete();
+        DB::transaction(function () use ($family) {
+            $family->delete();
+            FamilyAudit::deleted($family);
+        });
 
         return redirect()->route('families.index')->with('success', "Family “{$family->family_name}” deleted.");
     }

@@ -15,6 +15,9 @@ final class NewFamily
 
     public static function create(string $name): Family
     {
-        return Family::create(['family_name' => $name, 'created_by' => auth()->id()]);
+        $family = Family::create(['family_name' => $name, 'created_by' => auth()->id()]);
+        FamilyAudit::created($family);
+
+        return $family;
     }
 }
