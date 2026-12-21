@@ -199,7 +199,7 @@
                 <label class="form-label">Family Role</label>
                 <select name="family_role" class="form-control">
                     <option value="">Select role</option>
-                    @foreach(['Head','Spouse','Child','Other'] as $role)
+                    @foreach(\App\Support\Families\FamilyRoles::ALL as $role)
                         <option value="{{ $role }}" {{ old('family_role') == $role ? 'selected' : '' }}>{{ $role }}</option>
                     @endforeach
                 </select>

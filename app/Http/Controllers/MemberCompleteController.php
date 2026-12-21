@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Family;
 use App\Models\Member;
 use App\Rules\MemberPhoto;
+use App\Support\Families\FamilyRoles;
 use App\Support\Families\NewFamily;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberListQuery;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -90,6 +92,7 @@ class MemberCompleteController extends Controller
         $newFamily = NewFamily::name($data['new_family_name'] ?? null);
         unset($data['new_family_name']);
 
+        try {
         [$saved, $theirs] = DB::transaction(function () use ($request, $member, $data, $was, $text, $newFamily) {
             $current = Member::lockForUpdate()->findOrFail($member->id);
 
@@ -107,12 +110,17 @@ class MemberCompleteController extends Controller
             if ($newFamily !== '') {
                 $data['family_id'] = NewFamily::create($newFamily)->id;
             }
+            FamilyRoles::ensureSingleHead($current, (int) ($data['family_id'] ?? $current->family_id) ?: null, $data['family_role'] ?? $current->family_role);
             $before = MemberAudit::snapshot($current);
             $current->update($data);
             app(MemberAudit::class)->record($current, $before, 'profile');
 
             return [$current, []];
         });
+        } catch (ValidationException $e) {
+            // E.g. a second Head: shown on this screen with what was typed still in the boxes.
+            return redirect()->to($here)->withInput($typed)->withErrors($e->errors());
+        }
 
         if (! $saved) {
             $names = implode(', ', array_map(fn ($field) => MemberAudit::FIELDS[$field], $theirs));

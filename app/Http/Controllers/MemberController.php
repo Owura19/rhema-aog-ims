@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\MemberChange;
 use App\Models\Family;
+use App\Rules\FamilyRole;
 use App\Rules\MemberPhoto;
 use App\Rules\NewFamilyName;
 use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
+use App\Support\Families\FamilyRoles;
 use App\Support\Families\NewFamily;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberListQuery;
@@ -80,7 +82,7 @@ class MemberController extends Controller
             'membership_status'       => 'required|in:Active,Inactive,Visitor,Transferred,Deceased',
             'member_type'             => 'required|in:Full Member,Associate,Visitor',
             'family_id'               => 'nullable|exists:families,id',
-            'family_role'             => 'nullable|string|max:50',
+            'family_role'             => ['nullable', 'string', 'max:50', new FamilyRole()],
             'fingerprint_id'          => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId()],
             'notes'                   => 'nullable|string',
             'photo'                   => MemberPhoto::rules(),
@@ -95,6 +97,7 @@ class MemberController extends Controller
             if ($newFamily !== '') {
                 $data['family_id'] = NewFamily::create($newFamily)->id;
             }
+            FamilyRoles::ensureSingleHead(null, $data['family_id'] ?? null, $data['family_role'] ?? null);
             $member = Member::create($data);
             app(MemberAudit::class)->record($member, null, 'add');
 
@@ -156,6 +159,7 @@ class MemberController extends Controller
             if ($newFamily !== '') {
                 $data['family_id'] = NewFamily::create($newFamily)->id;
             }
+            FamilyRoles::ensureSingleHead($member, array_key_exists('family_id', $data) ? ($data['family_id'] ? (int) $data['family_id'] : null) : $member->family_id, array_key_exists('family_role', $data) ? $data['family_role'] : $member->family_role);
             $member->update($data);
             app(MemberAudit::class)->record($member, $before, 'edit');
 

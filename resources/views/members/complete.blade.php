@@ -188,7 +188,7 @@
             {{ $field('date_baptized', 'Date baptised', 'date') }}
             {{ $field('family_id', 'Family', 'text', $families->pluck('family_name', 'id')->all()) }}
             @include('members._new-family')
-            {{ $field('family_role', 'Role in family', 'text', $same(['Head', 'Spouse', 'Child', 'Other'])) }}
+            {{ $field('family_role', 'Role in family', 'text', $same(\App\Support\Families\FamilyRoles::options($member->family_role))) }}
 
             {{-- The hidden 0 lets an unticked box save as "allowed". --}}
             <input type="hidden" name="sms_opt_out" value="0">
