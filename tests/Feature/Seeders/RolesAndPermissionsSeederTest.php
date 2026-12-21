@@ -29,7 +29,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         'Super Admin' => self::ALL_PERMISSIONS,
         'Pastor' => [
             'approve devotions', 'create church services', 'create events', 'edit events', 'manage announcements', 'manage devotions', 'manage sermons', 'moderate community', 'review translations',
-            'view attendance', 'view attendance follow-up', 'view cell groups', 'view devotions', 'view events',
+            'view attendance', 'view attendance follow-up', 'view cell groups', 'view devotions', 'view events', 'view families',
             'view day-born offering', 'view finance', 'view members', 'view reports', 'view sermons', 'view visitors', 'view weekly report',
         ],
         'HOD' => [
@@ -42,7 +42,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         ],
         'Data Entry' => [
             'create members', 'create visitors', 'edit members', 'edit visitors', 'manage attendance',
-            'view attendance', 'view events', 'view members', 'view visitors',
+            'view attendance', 'view events', 'view families', 'view members', 'view visitors',
         ],
         'Usher' => [
             'create visitors', 'edit visitors', 'manage attendance', 'record day-born offering', 'view attendance',
@@ -54,7 +54,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         ],
         'Office Staff' => [
             'create church services', 'create finance', 'create members', 'edit members', 'manage announcements', 'manage biometric devices', 'manage devotions', 'manage sermons', 'view attendance',
-            'record day-born offering', 'view cell groups', 'view day-born offering', 'view devotions', 'view finance', 'view members', 'view sermons', 'view weekly report',
+            'record day-born offering', 'view cell groups', 'view day-born offering', 'view devotions', 'view families', 'view finance', 'view members', 'view sermons', 'view weekly report',
         ],
         'Pledge Officer' => ['manage pledges', 'view members', 'view pledges'],
         'Devotion Translator' => ['review translations', 'view devotions'],
@@ -71,7 +71,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         'publish day-born offering',
         'record day-born offering',
         'review translations',
-        'view attendance', 'view attendance follow-up', 'view cell groups', 'view day-born offering', 'view devotions', 'view events', 'view finance', 'view members', 'view pledges',
+        'view attendance', 'view attendance follow-up', 'view cell groups', 'view day-born offering', 'view devotions', 'view events', 'view families', 'view finance', 'view members', 'view pledges',
         'view reports', 'view sermons', 'view visitors', 'view weekly report',
     ];
 
@@ -104,7 +104,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(self::ALL_PERMISSIONS, Permission::orderBy('name')->pluck('name')->all());
-        $this->assertSame(46, Permission::count());
+        $this->assertSame(47, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
@@ -126,7 +126,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(46, Permission::count());
+        $this->assertSame(47, Permission::count());
         $this->assertSame(11, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }

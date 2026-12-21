@@ -48,9 +48,14 @@
 <div class="card">
     <div class="card-header">
         <div class="card-title"><i class="fas fa-users" style="color:#2563eb; margin-right:8px;"></i>All Members</div>
-        <a href="{{ route('members.create') }}" class="btn-primary">
-            <i class="fas fa-user-plus"></i> Add Member
-        </a>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            @can('view families')
+            <a href="{{ route('families.index') }}" class="btn-outline"><i class="fas fa-people-roof"></i> Families</a>
+            @endcan
+            <a href="{{ route('members.create') }}" class="btn-primary">
+                <i class="fas fa-user-plus"></i> Add Member
+            </a>
+        </div>
     </div>
 
     <!-- Filters -->

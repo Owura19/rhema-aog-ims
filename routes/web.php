@@ -69,6 +69,18 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/members/{member}/relationships', [\App\Http\Controllers\MemberRelationshipController::class, 'store'])->name('members.relationships.store');
         Route::delete('/members/{member}/relationships/{related}', [\App\Http\Controllers\MemberRelationshipController::class, 'destroy'])->name('members.relationships.destroy');
     });
+    // FAMILIES (households) — view: 'view families' | create/rename: 'edit members' | delete: 'delete members'
+    Route::middleware('permission:view families')->group(function () {
+        Route::get('/families', [\App\Http\Controllers\FamilyController::class, 'index'])->name('families.index');
+        Route::get('/families/{family}', [\App\Http\Controllers\FamilyController::class, 'show'])->whereNumber('family')->name('families.show');
+    });
+    Route::middleware('permission:edit members')->group(function () {
+        Route::post('/families', [\App\Http\Controllers\FamilyController::class, 'store'])->name('families.store');
+        Route::put('/families/{family}', [\App\Http\Controllers\FamilyController::class, 'update'])->whereNumber('family')->name('families.update');
+    });
+    Route::delete('/families/{family}', [\App\Http\Controllers\FamilyController::class, 'destroy'])
+        ->middleware('permission:delete members')->whereNumber('family')->name('families.destroy');
+
     // Who changed which member field: Super Admin only
     Route::middleware('role:Super Admin')->group(function () {
         Route::get('/members/{member}/changes', [MemberController::class, 'changes'])->name('members.changes');

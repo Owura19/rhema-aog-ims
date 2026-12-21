@@ -31,6 +31,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'create members',
             'edit members',
             'delete members',
+            'view families',               // the Families list and household pages (production: migration 2026_12_21_100000)
 
             // Visitors
             'view visitors',
@@ -124,6 +125,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $pastor = Role::firstOrCreate(['name' => 'Pastor']);
         $pastor->givePermissionTo([
             'view members',
+            'view families',
             'view visitors',
             'view attendance',
             'view attendance follow-up',
@@ -183,6 +185,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view members',
             'create members',
             'edit members',
+            'view families',
             'view visitors',
             'create visitors',
             'edit visitors',
@@ -225,6 +228,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view members',
             'create members',
             'edit members',
+            'view families',
             'view attendance',
             'view cell groups',
             'view finance',

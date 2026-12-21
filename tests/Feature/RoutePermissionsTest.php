@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * Guards on the routes that used to be reachable by ANY logged-in user:
  * harvests (incl. Link payments), budget edit/save, visitors, member relationships, loans,
- * biometric devices, the SMS log, the weekly report and opening balances, member photos and change history, and the Att. Reports tabs (69 routes), plus the
+ * biometric devices, the SMS log, the weekly report and opening balances, member photos, change history and families, and the Att. Reports tabs (74 routes), plus the
  * key-authenticated biometric bridge API (2 routes, own test).
  *
  * The test DB has no production roles, so setUp() recreates them with the
@@ -39,12 +39,12 @@ class RoutePermissionsTest extends TestCase
             'delete events', 'delete finance', 'delete members', 'delete visitors',
             'edit events', 'edit finance', 'edit members', 'edit pledges', 'edit visitors', 'edit vouchers',
             'manage attendance', 'manage biometric devices', 'manage cell groups', 'manage pledges', 'manage roles', 'manage settings', 'manage users',
-            'view attendance', 'view attendance follow-up', 'view cell groups', 'view events', 'view finance', 'view members', 'view pledges',
+            'view attendance', 'view attendance follow-up', 'view cell groups', 'view events', 'view families', 'view finance', 'view members', 'view pledges',
             'view reports', 'view visitors', 'view weekly report',
         ],
         self::OFFICE_STAFF => [
             'create finance', 'create members', 'edit members', 'manage biometric devices',
-            'view attendance', 'view cell groups', 'view finance', 'view members', 'view weekly report',
+            'view attendance', 'view cell groups', 'view families', 'view finance', 'view members', 'view weekly report',
         ],
         self::PLEDGE_OFFICER => [
             'manage pledges', 'view members', 'view pledges',
@@ -103,6 +103,13 @@ class RoutePermissionsTest extends TestCase
         'members.complete.save' => ['PUT', ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'members.complete.photo'        => ['POST',   ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'members.complete.photo.remove' => ['DELETE', ['member'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+
+        // Families (households) — view: 'view families' | create/rename: 'edit members' | delete: 'delete members'
+        'families.index'   => ['GET',    [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'families.show'    => ['GET',    ['family'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'families.store'   => ['POST',   [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'families.update'  => ['PUT',    ['family'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'families.destroy' => ['DELETE', ['family'], [self::SUPER_ADMIN]],
 
         // Loans — view/export: 'view finance' | create/edit/adjust/recalculate: 'edit finance'
         'loans.index'       => ['GET',  [],       [self::SUPER_ADMIN, self::OFFICE_STAFF]],
@@ -204,14 +211,14 @@ class RoutePermissionsTest extends TestCase
     public function test_route_table_matches_registered_routes(): void
     {
         $registered = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => preg_match('#^(harvests|finance-receipts|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports|attendance/export)(/|$)#', $route->uri())
+            ->filter(fn ($route) => preg_match('#^(families|harvests|finance-receipts|visitors|budget|loans|devices|sms-log|weekly-report|opening-balances|attendance/reports|attendance/export)(/|$)#', $route->uri())
                 || preg_match('#^members/\{member\}/(relationships|photo|changes|complete)#', $route->uri()))
             ->map(fn ($route) => $route->getName())
             ->sort()->values()->all();
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(71, $expected);
+        $this->assertCount(76, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {
@@ -316,6 +323,7 @@ class RoutePermissionsTest extends TestCase
                     'first_name' => 'Test',
                     'last_name'  => ucfirst($param),
                 ]),
+                'family' => \App\Models\Family::create(['family_name' => 'Test Family']),
                 'receipt' => \App\Models\PaymentReceipt::create(['form_token' => (string) \Illuminate\Support\Str::uuid()]),
                 // No IP: the "Test connection" route must never dial out from a test
                 'device' => \App\Models\BiometricDevice::create(['name' => 'Test Device', 'is_active' => true]),
