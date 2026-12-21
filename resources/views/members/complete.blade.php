@@ -187,6 +187,7 @@
             {{ $field('date_joined', 'Date joined', 'date') }}
             {{ $field('date_baptized', 'Date baptised', 'date') }}
             {{ $field('family_id', 'Family', 'text', $families->pluck('family_name', 'id')->all()) }}
+            @include('members._new-family')
             {{ $field('family_role', 'Role in family', 'text', $same(['Head', 'Spouse', 'Child', 'Other'])) }}
 
             {{-- The hidden 0 lets an unticked box save as "allowed". --}}

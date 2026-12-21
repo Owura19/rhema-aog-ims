@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Family;
 use App\Models\Member;
 use App\Rules\MemberPhoto;
+use App\Support\Families\NewFamily;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberListQuery;
 use App\Support\Members\MemberPhotos;
@@ -74,6 +75,11 @@ class MemberCompleteController extends Controller
             }
             $typed[$field] = $value;
         }
+        // The "New family" box is not a stored field: it makes a family and puts the member in it.
+        if (filled($request->input('new_family_name'))) {
+            $typed['new_family_name'] = $request->input('new_family_name');
+            unset($typed['family_id']);
+        }
 
         $validator = Validator::make($typed, Arr::only(MemberRules::forUpdate($member), array_keys($typed)));
         if ($validator->fails()) {
@@ -81,8 +87,10 @@ class MemberCompleteController extends Controller
             return redirect()->to($here)->withInput($typed)->withErrors($validator);
         }
         $data = $validator->validated();
+        $newFamily = NewFamily::name($data['new_family_name'] ?? null);
+        unset($data['new_family_name']);
 
-        [$saved, $theirs] = DB::transaction(function () use ($request, $member, $data, $was, $text) {
+        [$saved, $theirs] = DB::transaction(function () use ($request, $member, $data, $was, $text, $newFamily) {
             $current = Member::lockForUpdate()->findOrFail($member->id);
 
             if (! hash_equals($this->version($current), $text($request->input('version')))) {
@@ -96,6 +104,9 @@ class MemberCompleteController extends Controller
                 return [null, $theirs];
             }
 
+            if ($newFamily !== '') {
+                $data['family_id'] = NewFamily::create($newFamily)->id;
+            }
             $before = MemberAudit::snapshot($current);
             $current->update($data);
             app(MemberAudit::class)->record($current, $before, 'profile');

@@ -89,7 +89,7 @@ class MemberEditFormTest extends TestCase
 
         $this->assertEqualsCanonicalizing(
             array_keys($this->fullForm()),
-            array_values(array_diff(array_unique($names[1]), ['_token', '_method'])),
+            array_values(array_diff(array_unique($names[1]), ['_token', '_method', 'new_family_name'])),   // the new-family box is not a stored field: NewFamilyBoxTest covers it
         );
     }
 

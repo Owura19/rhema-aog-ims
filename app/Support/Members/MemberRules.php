@@ -4,6 +4,7 @@ namespace App\Support\Members;
 
 use App\Models\Member;
 use App\Rules\MemberPhoto;
+use App\Rules\NewFamilyName;
 use App\Rules\UniqueFingerprintId;
 use Illuminate\Validation\Rule;
 
@@ -40,6 +41,7 @@ final class MemberRules
             'member_type'     => 'nullable|string',
             'family_id'       => 'nullable|exists:families,id',
             'family_role'     => 'nullable|string|max:50',
+            'new_family_name' => ['nullable', 'string', new NewFamilyName()],   // creates a family and puts the member in it
             // The edit form has always had this field, but it was never validated or saved.
             'fingerprint_id'  => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId($member->id)],
             'photo'           => MemberPhoto::rules(),

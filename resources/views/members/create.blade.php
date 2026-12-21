@@ -193,6 +193,8 @@
                 </select>
             </div>
 
+            @include('members._new-family')
+
             <div>
                 <label class="form-label">Family Role</label>
                 <select name="family_role" class="form-control">

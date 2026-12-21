@@ -6,8 +6,10 @@ use App\Models\Member;
 use App\Models\MemberChange;
 use App\Models\Family;
 use App\Rules\MemberPhoto;
+use App\Rules\NewFamilyName;
 use App\Rules\UniqueFingerprintId;
 use App\Support\MemberAppAccess;
+use App\Support\Families\NewFamily;
 use App\Support\Members\MemberAudit;
 use App\Support\Members\MemberListQuery;
 use App\Support\Members\MemberRules;
@@ -82,11 +84,17 @@ class MemberController extends Controller
             'fingerprint_id'          => ['nullable', 'integer', 'min:1', 'max:2147483647', new UniqueFingerprintId()],
             'notes'                   => 'nullable|string',
             'photo'                   => MemberPhoto::rules(),
+            'new_family_name'         => ['nullable', 'string', new NewFamilyName()],
         ]);
 
         $validated['created_by'] = auth()->id();
+        $newFamily = NewFamily::name($validated['new_family_name'] ?? null);
+        unset($validated['new_family_name']);
 
-        $member = $this->saveWithPhoto($request, $validated, null, fn (array $data) => DB::transaction(function () use ($data) {
+        $member = $this->saveWithPhoto($request, $validated, null, fn (array $data) => DB::transaction(function () use ($data, $newFamily) {
+            if ($newFamily !== '') {
+                $data['family_id'] = NewFamily::create($newFamily)->id;
+            }
             $member = Member::create($data);
             app(MemberAudit::class)->record($member, null, 'add');
 
@@ -141,8 +149,13 @@ class MemberController extends Controller
         $validated = $request->validate(MemberRules::forUpdate($member));
 
         $before = MemberAudit::snapshot($member);
+        $newFamily = NewFamily::name($validated['new_family_name'] ?? null);
+        unset($validated['new_family_name']);
 
-        $this->saveWithPhoto($request, $validated, $member->photo, fn (array $data) => DB::transaction(function () use ($member, $data, $before) {
+        $this->saveWithPhoto($request, $validated, $member->photo, fn (array $data) => DB::transaction(function () use ($member, $data, $before, $newFamily) {
+            if ($newFamily !== '') {
+                $data['family_id'] = NewFamily::create($newFamily)->id;
+            }
             $member->update($data);
             app(MemberAudit::class)->record($member, $before, 'edit');
 
