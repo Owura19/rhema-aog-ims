@@ -73,6 +73,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:view families')->group(function () {
         Route::get('/families', [\App\Http\Controllers\FamilyController::class, 'index'])->name('families.index');
         Route::get('/families/{family}', [\App\Http\Controllers\FamilyController::class, 'show'])->whereNumber('family')->name('families.show');
+        Route::get('/families/{family}/household', [\App\Http\Controllers\FamilyController::class, 'household'])->whereNumber('family')->name('families.household');
     });
     Route::middleware('permission:edit members')->group(function () {
         Route::post('/families', [\App\Http\Controllers\FamilyController::class, 'store'])->name('families.store');

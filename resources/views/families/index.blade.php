@@ -49,7 +49,7 @@
                     <td style="font-weight:600;"><a href="{{ route('families.show', $family) }}" style="color:#1e293b; text-decoration:none;">{{ $family->family_name }}</a></td>
                     <td>{{ $family->members_count }}</td>
                     <td>{{ $family->head?->full_name ?? '—' }}</td>
-                    <td><a href="{{ route('families.show', $family) }}" class="btn-outline btn-sm" title="Open"><i class="fas fa-eye"></i></a></td>
+                    <td><a href="{{ route('families.household', $family) }}" class="btn-outline btn-sm" title="Household"><i class="fas fa-people-roof"></i></a> <a href="{{ route('families.show', $family) }}" class="btn-outline btn-sm" title="Manage"><i class="fas fa-eye"></i></a></td>
                 </tr>
                 @empty
                 <tr><td colspan="4" style="text-align:center; padding:40px; color:#94a3b8;">

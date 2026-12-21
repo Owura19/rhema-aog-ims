@@ -9,6 +9,7 @@
         <i class="fas fa-arrow-left"></i> Back to Families
     </a>
     <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-top:4px;">{{ $family->family_name }}</h2>
+    <a href="{{ route('families.household', $family) }}" style="font-size:13px; color:#2563eb;">See the household</a>
 </div>
 
 <div class="card" style="margin-bottom:20px;">

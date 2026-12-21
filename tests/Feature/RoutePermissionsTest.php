@@ -107,6 +107,7 @@ class RoutePermissionsTest extends TestCase
         // Families (households) — view: 'view families' | create/rename: 'edit members' | delete: 'delete members'
         'families.index'   => ['GET',    [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'families.show'    => ['GET',    ['family'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
+        'families.household' => ['GET',  ['family'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'families.store'   => ['POST',   [],         [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'families.update'  => ['PUT',    ['family'], [self::SUPER_ADMIN, self::OFFICE_STAFF]],
         'families.destroy' => ['DELETE', ['family'], [self::SUPER_ADMIN]],
@@ -218,7 +219,7 @@ class RoutePermissionsTest extends TestCase
 
         $expected = collect(array_keys(self::ROUTES))->sort()->values()->all();
 
-        $this->assertCount(76, $expected);
+        $this->assertCount(77, $expected);
         $this->assertSame($expected, $registered);
 
         foreach (self::ROUTES as $name => [$method]) {

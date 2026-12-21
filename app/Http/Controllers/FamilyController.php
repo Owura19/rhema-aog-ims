@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Family;
 use App\Support\Families\FamilyNames;
+use App\Support\Families\Household;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -47,6 +48,14 @@ class FamilyController extends Controller
         $members = $family->members()->orderBy('first_name')->orderBy('last_name')->get();
 
         return view('families.show', compact('family', 'members'));
+    }
+
+    /** Head, spouse, children and others. Adults show a photo (for those who may view members); under-18s are names only. */
+    public function household(Family $family): View
+    {
+        $groups = Household::groups($family);
+
+        return view('families.household', compact('family', 'groups'));
     }
 
     public function update(Request $request, Family $family): RedirectResponse

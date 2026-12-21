@@ -223,6 +223,9 @@
                     <div>
                         <div style="font-size:12px; color:#94a3b8; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Family Name</div>
                         <div style="font-size:15px; color:#1e293b; font-weight:500;">{{ $member->family->family_name }}</div>
+                        @can('view families')
+                            <a href="{{ route('families.household', $member->family) }}" style="font-size:13px; color:#2563eb;">See the household</a>
+                        @endcan
                     </div>
                     <div>
                         <div style="font-size:12px; color:#94a3b8; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Role in Family</div>
