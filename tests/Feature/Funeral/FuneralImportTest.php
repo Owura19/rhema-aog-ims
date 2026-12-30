@@ -279,6 +279,16 @@ class FuneralImportTest extends TestCase
         $this->assertSame(0, DB::table('jobs')->count());
     }
 
+    public function test_the_command_links_batch_1_through_the_linker_with_audit_rows(): void
+    {
+        $this->artisan('funeral:import', ['directory' => $this->dir, '--batch' => '1'])->assertSuccessful();
+
+        $this->assertSame(2, DB::table('funeral_memberships')->whereNotNull('member_id')->count());
+        $this->assertSame(2, DB::table('member_changes')->where('field', 'funeral_membership')->count());
+        $this->assertSame(2, DB::table('funeral_changes')->where('source', 'import')->where('field', 'member_link')->count());
+        $this->assertSame(0, DB::table('funeral_memberships')->whereIn('funeral_member_no', [3, 4])->count());
+    }
+
     public function test_the_command_prints_counts_and_no_names_and_needs_a_batch(): void
     {
         $this->artisan('funeral:import', ['directory' => $this->dir])->assertFailed();

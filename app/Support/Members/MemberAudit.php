@@ -47,7 +47,7 @@ final class MemberAudit
     ];
 
     /** Fields recorded by other screens (not part of snapshot()), with their labels. */
-    public const EXTRA = ['relationship' => 'Family relationship'];
+    public const EXTRA = ['relationship' => 'Family relationship', 'funeral_membership' => 'Funeral membership'];
 
     public static function label(string $field): string
     {

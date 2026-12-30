@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Funeral\FuneralImporter;
+use App\Services\Funeral\FuneralLinker;
 use Illuminate\Console\Command;
 
 /**
@@ -45,7 +46,10 @@ class FuneralImport extends Command
         }
 
         $dry = (bool) $this->option('dry-run');
-        $result = app(FuneralImporter::class)->run(
+        // Batch 1 is linked through the same linker the screen and funeral:link use, so it gets the same audit rows.
+        $linker = app(FuneralLinker::class);
+        $importer = new FuneralImporter(fn ($membership, int $memberId) => $linker->link((int) $membership->id, $memberId, null, 'import'));
+        $result = $importer->run(
             (string) $this->argument('directory'), $batches, $dry, $manifest, $this->option('batch-dir') ?: null,
         );
 
