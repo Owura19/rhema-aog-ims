@@ -566,6 +566,15 @@
     </div>
     @endcanany
 
+    @can('view funeral')
+    <div class="sidebar-section">
+        <div class="sidebar-section-label">Funeral</div>
+        <a href="{{ route('funeral.index') }}" class="sidebar-link {{ request()->routeIs('funeral.*') ? 'active' : '' }}">
+            <i class="fas fa-dove"></i> Funeral Board
+        </a>
+    </div>
+    @endcan
+
     @can('manage users')
     <div class="sidebar-section">
         <div class="sidebar-section-label">Administration</div>

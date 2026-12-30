@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\FuneralChange;
+use App\Models\FuneralDuesPayment;
+use App\Models\FuneralEvent;
+use App\Models\FuneralLevyPayment;
+use App\Models\FuneralMembership;
+use App\Models\Member;
+use App\Services\Funeral\FuneralFacts;
+use App\Services\Funeral\FuneralLinker;
+use App\Services\Harvest\NameMatcher;
+use App\Support\PhoneNumber;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+/**
+ * The Funeral page: the funeral board's imported records. Viewing needs 'view funeral', linking and unlinking
+ * 'manage funeral'. Standalone: nothing here reads or writes the ledger. Responses are no-store (routes/funeral.php).
+ */
+class FuneralController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $rows = FuneralMembership::query()
+            ->whereNotNull('funeral_memberships.member_id')
+            ->leftJoin('members', 'members.id', '=', 'funeral_memberships.member_id')
+            ->select('funeral_memberships.*', 'members.first_name as m_first', 'members.last_name as m_last', 'members.member_id as m_code')
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('funeral_memberships.funeral_member_no', $search)
+                ->orWhere('members.first_name', 'like', "%{$search}%")
+                ->orWhere('members.last_name', 'like', "%{$search}%")
+                ->orWhere('members.member_id', 'like', "%{$search}%")))
+            ->orderBy('funeral_memberships.funeral_member_no')
+            ->paginate(50)->withQueryString();
+
+        return view('funeral.index', ['rows' => $rows, 'search' => $search] + $this->counts());
+    }
+
+    public function holding(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $rows = FuneralMembership::whereNull('member_id')
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('funeral_member_no', $search)->orWhere('full_name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))
+            ->withCount(['duesPayments', 'levyPayments'])
+            ->orderBy('funeral_member_no')
+            ->paginate(50)->withQueryString();
+
+        return view('funeral.holding', ['rows' => $rows, 'search' => $search] + $this->counts());
+    }
+
+    public function events(): View
+    {
+        $events = FuneralEvent::withCount('levyPayments')
+            ->withSum('levyPayments', 'amount')
+            ->orderByDesc('date_recorded')->orderByDesc('id')
+            ->get();
+
+        return view('funeral.events', ['events' => $events] + $this->counts());
+    }
+
+    public function show(Request $request, FuneralMembership $membership): View
+    {
+        $facts = app(FuneralFacts::class);
+        $search = trim((string) $request->query('find', ''));
+
+        $results = collect();
+        $suggestions = collect();
+        if ($membership->member_id === null && auth()->user()->can('manage funeral')) {
+            $suggestions = $this->suggestions($membership);
+            if ($search !== '') {
+                $results = Member::query()
+                    ->where(fn ($w) => $w->where('first_name', 'like', "%{$search}%")->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('member_id', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"))
+                    ->orderBy('first_name')->limit(15)->get(['id', 'member_id', 'first_name', 'last_name', 'phone']);
+            }
+        }
+
+        $linkedCounts = [];
+        foreach ($suggestions->merge($results) as $candidate) {
+            $linkedCounts[$candidate->id] = app(FuneralLinker::class)->othersLinkedTo($candidate->id, $membership->id);
+        }
+
+        return view('funeral.show', [
+            'membership' => $membership->load('member'),
+            'facts' => $facts->for($membership),
+            'recordsTo' => $facts->recordsTo(),
+            'dues' => $membership->duesPayments()->orderByDesc('period')->orderByDesc('id')->limit(60)->get(),
+            'levies' => $membership->levyPayments()->with('event')->get()->sortByDesc(fn ($l) => $l->event?->date_recorded),
+            'changes' => FuneralChange::where('funeral_membership_id', $membership->id)->orderByDesc('id')->limit(50)->get(),
+            'suggestions' => $suggestions, 'results' => $results, 'search' => $search, 'linkedCounts' => $linkedCounts,
+        ] + $this->counts());
+    }
+
+    public function link(Request $request, FuneralMembership $membership, FuneralLinker $linker): RedirectResponse
+    {
+        $data = $request->validate(['member_id' => ['required', 'integer'], 'confirm_existing' => ['nullable', 'boolean']]);
+
+        if ($linker->othersLinkedTo((int) $data['member_id'], $membership->id) > 0 && ! $request->boolean('confirm_existing')) {
+            return back()->with('error', 'That member already has a funeral membership linked. Tick the box to link this one as well.');
+        }
+
+        try {
+            $linker->link($membership->id, (int) $data['member_id'], $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('funeral.show', $membership)->with('success', 'Linked.');
+    }
+
+    public function unlink(Request $request, FuneralMembership $membership, FuneralLinker $linker): RedirectResponse
+    {
+        $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
+
+        try {
+            $linker->unlink($membership->id, $request->user(), $data['note']);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('funeral.show', $membership)->with('success', 'Unlinked. It is back in the "Not yet linked" list.');
+    }
+
+    /** Rhema members whose name or phone matches this funeral member. */
+    private function suggestions(FuneralMembership $membership)
+    {
+        $words = NameMatcher::words($membership->full_name);
+        $phone = PhoneNumber::normalise($membership->phone);
+
+        $candidates = Member::query()
+            ->where(function ($w) use ($words, $phone) {
+                foreach ($words as $word) {
+                    $w->orWhere('first_name', 'like', "%{$word}%")->orWhere('last_name', 'like', "%{$word}%");
+                }
+                if ($phone) {
+                    $w->orWhere('phone', $phone)->orWhere('alt_phone', $phone);
+                }
+            })
+            ->limit(200)->get();
+
+        return $candidates
+            ->filter(fn (Member $m) => NameMatcher::matchesMember($m, $membership->full_name)
+                || ($phone && in_array($phone, [PhoneNumber::normalise($m->phone), PhoneNumber::normalise($m->alt_phone)], true)))
+            ->take(8)->values();
+    }
+
+    private function counts(): array
+    {
+        return [
+            'linkedCount' => FuneralMembership::whereNotNull('member_id')->count(),
+            'holdingCount' => FuneralMembership::whereNull('member_id')->count(),
+        ];
+    }
+}

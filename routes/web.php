@@ -597,6 +597,9 @@ Route::middleware(['auth'])->group(function () {
 
     // Payroll and non-staff emoluments (own file: permission 'manage payroll' / 'manage non-staff emoluments').
     require __DIR__.'/payroll.php';
+
+    // The funeral board's imported records ('view funeral' / 'manage funeral').
+    require __DIR__.'/funeral.php';
 });
 
 require __DIR__.'/auth.php';
