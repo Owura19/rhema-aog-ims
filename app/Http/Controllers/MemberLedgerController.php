@@ -38,7 +38,8 @@ class MemberLedgerController extends Controller
     public function show(Request $request, Member $member)
     {
         [$from, $to, $summary, $items, $total] = $this->buildStatement($request, $member);
-        return view('member-ledger.show', compact('member', 'summary', 'items', 'total', 'from', 'to'));
+        $funeral = $this->funeralSection($request, $member, $from, $to);
+        return view('member-ledger.show', compact('member', 'summary', 'items', 'total', 'from', 'to', 'funeral'));
     }
 
     /**
@@ -47,7 +48,18 @@ class MemberLedgerController extends Controller
     public function print(Request $request, Member $member)
     {
         [$from, $to, $summary, $items, $total] = $this->buildStatement($request, $member);
-        return view('member-ledger.print', compact('member', 'summary', 'items', 'total', 'from', 'to'));
+        $funeral = $this->funeralSection($request, $member, $from, $to);
+        return view('member-ledger.print', compact('member', 'summary', 'items', 'total', 'from', 'to', 'funeral'));
+    }
+
+    /** The read-only "Funeral Board" section: only for 'view funeral' holders, never part of the giving totals. */
+    private function funeralSection(Request $request, Member $member, string $from, string $to): ?array
+    {
+        if (! $request->user()->can('view funeral')) {
+            return null;
+        }
+
+        return app(\App\Services\Funeral\FuneralGivingSummary::class)->for($member, $from, $to);
     }
 
     private function buildStatement(Request $request, Member $member): array

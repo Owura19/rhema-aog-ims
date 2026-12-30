@@ -76,6 +76,8 @@
         </tbody>
     </table>
 
+    @include('member-ledger._funeral_print', ['funeral' => $funeral ?? null])
+
     <div class="sign">
         <div class="b"><div class="line"></div><div class="role">Finance Officer</div></div>
         <div class="b"><div class="line"></div><div class="role">Date &amp; Church Stamp</div></div>

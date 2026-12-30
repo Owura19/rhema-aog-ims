@@ -68,4 +68,6 @@
     </div>
 </div>
 
+@include('member-ledger._funeral', ['funeral' => $funeral ?? null])
+
 @endsection
