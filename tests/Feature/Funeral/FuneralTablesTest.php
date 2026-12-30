@@ -34,15 +34,14 @@ class FuneralTablesTest extends TestCase
         $this->assertSame(1, $e->levyPayments()->count());
     }
 
-    public function test_a_levy_is_unique_per_event_and_membership(): void
+    /**
+     * Collections stage 1 made this a plain index so a voided levy cannot block its replacement.
+     * "One live levy per event and member" is enforced by the screens built in a later stage.
+     */
+    public function test_levy_lookup_by_event_and_membership_is_indexed_but_no_longer_unique(): void
     {
-        $m = FuneralMembership::create(['funeral_member_no' => 1, 'full_name' => 'A']);
-        $e = FuneralEvent::create(['deceased_name' => 'D', 'levy_amount' => '10.00']);
-        $levy = ['funeral_membership_id' => $m->id, 'funeral_event_id' => $e->id, 'amount' => '10.00', 'payment_date' => '2026-04-19'];
-        FuneralLevyPayment::create($levy);
-
-        $this->expectException(QueryException::class);
-        FuneralLevyPayment::create($levy);
+        $this->assertTrue(Schema::hasIndex('funeral_levy_payments', 'funeral_levy_event_member_index'));
+        $this->assertFalse(Schema::hasIndex('funeral_levy_payments', 'funeral_levy_event_member_unique'));
     }
 
     public function test_funeral_member_no_is_unique(): void

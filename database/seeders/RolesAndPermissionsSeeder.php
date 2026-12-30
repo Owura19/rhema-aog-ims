@@ -34,6 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'view families',               // the Families list and household pages (production: migration 2026_12_21_100000)
             'view funeral',                // funeral board records on the profile and the Funeral page (migration 2026_12_22_100000)
             'manage funeral',              // link and unlink funeral memberships (migration 2026_12_22_100000)
+            'record funeral payments',     // take funeral dues and levies, print receipts (migration 2026_12_30_100000)
 
             // Visitors
             'view visitors',
@@ -223,6 +224,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'publish day-born offering',
             'view day-born offering',
             'view weekly report',
+            'record funeral payments',
         ]);
 
         // Office Staff
@@ -265,6 +267,6 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // Funeral Officer - the funeral board's records (standalone; nothing posts to the ledger)
         $funeralOfficer = Role::firstOrCreate(['name' => 'Funeral Officer']);
-        $funeralOfficer->givePermissionTo(['view funeral', 'manage funeral']);
+        $funeralOfficer->givePermissionTo(['view funeral', 'manage funeral', 'record funeral payments']);
     }
 }

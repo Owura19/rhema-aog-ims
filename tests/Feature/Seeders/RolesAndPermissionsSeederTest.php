@@ -16,7 +16,7 @@ use Tests\TestCase;
  * migration 2026_11_15_100100, 'manage announcements' from migration 2026_11_16_100100 and
  * the 3 day-born offering permissions from migration 2026_11_17_100100,
  * 'view weekly report' from migration 2026_11_30_100100 and 'view attendance follow-up' from
- * migration 2026_12_09_100000, and the 2 payroll permissions (Super Admin only) from migration 2026_12_10_100000, and the 2 funeral permissions and Funeral Officer role from migration 2026_12_22_100000).
+ * migration 2026_12_09_100000, and the 2 payroll permissions (Super Admin only) from migration 2026_12_10_100000, and the 2 funeral permissions and Funeral Officer role from migration 2026_12_22_100000, and 'record funeral payments' from migration 2026_12_30_100000).
  * When production gains a permission (via a migration), add it to the seeder
  * AND to this snapshot.
  */
@@ -50,7 +50,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         ],
         'Member' => [],
         'Finance Officer' => [
-            'create finance', 'edit finance', 'publish day-born offering', 'record day-born offering', 'view day-born offering', 'view finance', 'view weekly report',
+            'create finance', 'edit finance', 'publish day-born offering', 'record day-born offering', 'record funeral payments', 'view day-born offering', 'view finance', 'view weekly report',
         ],
         'Office Staff' => [
             'create church services', 'create finance', 'create members', 'edit members', 'manage announcements', 'manage biometric devices', 'manage devotions', 'manage sermons', 'view attendance',
@@ -58,7 +58,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         ],
         'Pledge Officer' => ['manage pledges', 'view members', 'view pledges'],
         'Devotion Translator' => ['review translations', 'view devotions'],
-        'Funeral Officer' => ['manage funeral', 'view funeral'],
+        'Funeral Officer' => ['manage funeral', 'record funeral payments', 'view funeral'],
     ];
 
     private const ALL_PERMISSIONS = [
@@ -70,7 +70,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         'manage announcements', 'manage attendance', 'manage biometric devices', 'manage cell groups', 'manage devotions', 'manage funeral', 'manage non-staff emoluments', 'manage payroll', 'manage pledges', 'manage roles', 'manage sermons', 'manage settings', 'manage users',
         'moderate community',
         'publish day-born offering',
-        'record day-born offering',
+        'record day-born offering', 'record funeral payments',
         'review translations',
         'view attendance', 'view attendance follow-up', 'view cell groups', 'view day-born offering', 'view devotions', 'view events', 'view families', 'view finance', 'view funeral', 'view members', 'view pledges',
         'view reports', 'view sermons', 'view visitors', 'view weekly report',
@@ -105,7 +105,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(self::ALL_PERMISSIONS, Permission::orderBy('name')->pluck('name')->all());
-        $this->assertSame(49, Permission::count());
+        $this->assertSame(50, Permission::count());
         $this->assertSame(12, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }
@@ -127,7 +127,7 @@ class RolesAndPermissionsSeederTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(49, Permission::count());
+        $this->assertSame(50, Permission::count());
         $this->assertSame(12, Role::count());
         $this->assertSame($this->expected(), $this->actual());
     }

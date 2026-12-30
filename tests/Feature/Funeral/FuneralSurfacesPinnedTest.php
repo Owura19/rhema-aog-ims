@@ -109,9 +109,39 @@ class FuneralSurfacesPinnedTest extends TestCase
 
     public function test_every_funeral_surface_shows_the_pinned_figures(): void
     {
-        $snapshot = $this->snapshot();
+        $extras = [];
+        $snapshot = $this->restrict($this->snapshot(), self::EXPECTED, $extras);
 
         $this->assertSame(self::EXPECTED, $snapshot);
+        // Whatever the collections schema added to a row must still hold its "nothing happened" default.
+        foreach ($extras as $path => $value) {
+            $key = substr($path, strrpos($path, '.') + 1);
+            $this->assertArrayHasKey($key, self::NEW_COLUMN_DEFAULTS, "unexpected new key {$path}");
+            $this->assertSame(self::NEW_COLUMN_DEFAULTS[$key], $value, "new column {$path} is not at its default");
+        }
+    }
+
+    /** What the collections schema (stage 1) may add to an existing row, and the value it must hold. */
+    private const NEW_COLUMN_DEFAULTS = [
+        'origin' => 'imported', 'status' => 'ACTIVE', 'raised_by' => null, 'recorded_by' => null, 'voided_by' => null,
+        'void_reason' => null, 'voided_at' => null, 'notes' => null, 'withdrawn_by' => null,
+    ];
+
+    /** The snapshot cut back to the keys of $expected; every other key is reported in $extras by path. */
+    private function restrict(array $actual, array $expected, array &$extras, string $path = ''): array
+    {
+        $out = [];
+        foreach ($actual as $key => $value) {
+            $here = $path === '' ? (string) $key : $path.'.'.$key;
+            if (! array_key_exists($key, $expected)) {
+                $extras[$here] = $value;
+
+                continue;
+            }
+            $out[$key] = is_array($value) && is_array($expected[$key]) ? $this->restrict($value, $expected[$key], $extras, $here) : $value;
+        }
+
+        return $out;
     }
 
     public function test_the_surfaces_render_the_money_a_reader_sees(): void
