@@ -128,7 +128,18 @@ class MemberController extends Controller
         // The "Attendance" card, for those who may see attendance
         $attendance = auth()->user()?->can('view attendance') ? app(\App\Services\Attendance\AttendanceReports::class)->recordFor($member) : null;
 
-        return view('members.show', compact('member', 'otherMembers', 'appAccess', 'attendance'));
+        // The "Funeral Board" card (standalone funeral records linked to this member), for 'view funeral' holders
+        $funeral = null;
+        if (auth()->user()?->can('view funeral')) {
+            $facts = app(\App\Services\Funeral\FuneralFacts::class);
+            $funeral = [
+                'records_to' => $facts->recordsTo(),
+                'memberships' => \App\Models\FuneralMembership::where('member_id', $member->id)->orderBy('funeral_member_no')->get()
+                    ->map(fn ($m) => ['membership' => $m, 'facts' => $facts->for($m)]),
+            ];
+        }
+
+        return view('members.show', compact('member', 'otherMembers', 'appAccess', 'attendance', 'funeral'));
     }
 
     // ── CHANGE HISTORY (Super Admin) ─────────────────────────────

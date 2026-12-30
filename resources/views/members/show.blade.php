@@ -235,6 +235,9 @@
             </div>
         </div>
         @endif
+        @can('view funeral')
+            @include('members._funeral_card')
+        @endcan
         {{-- ============================================================
      FAMILY RELATIONSHIPS CARD
      Paste this in resources/views/members/show.blade.php,
