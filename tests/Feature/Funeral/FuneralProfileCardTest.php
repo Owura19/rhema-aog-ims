@@ -111,7 +111,7 @@ class FuneralProfileCardTest extends TestCase
         $other = Member::create(['first_name' => 'Kofi', 'last_name' => 'Test']);
 
         $this->actingAs($this->userWith(['view members', 'view funeral']))->get(route('members.show', $other))
-            ->assertOk()->assertDontSee('Funeral Board');
+            ->assertOk()->assertDontSee('Per imported funeral board records')->assertDontSee('Funeral member no.');   // the sidebar says 'Funeral Board' for view funeral holders
     }
 
     public function test_funeral_data_is_not_in_the_api_me_resource(): void

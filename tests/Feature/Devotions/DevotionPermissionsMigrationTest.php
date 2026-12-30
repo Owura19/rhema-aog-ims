@@ -87,7 +87,8 @@ class DevotionPermissionsMigrationTest extends TestCase
         $this->assertContains('view members', $others);
         $this->assertSame($others, Permission::orderBy('name')->pluck('name')->all());
         $this->assertSame(['view members'], $this->permissionsOf('Super Admin'));
-        $this->assertSame(['HOD', 'Office Staff', 'Pastor', 'Super Admin'], Role::orderBy('name')->pluck('name')->all());
+        // 'Funeral Officer' comes from the funeral permissions migration, which this one does not touch.
+        $this->assertSame(['Funeral Officer', 'HOD', 'Office Staff', 'Pastor', 'Super Admin'], Role::orderBy('name')->pluck('name')->all());
     }
 
     public function test_down_then_up_restores_everything(): void

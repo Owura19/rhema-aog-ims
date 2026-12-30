@@ -22,6 +22,10 @@ abstract class TestCase extends BaseTestCase
     {
         $this->assertSafeTestDatabase();
 
+        // Some controllers call set_time_limit() (the attendance exports set 180 s, finance PDFs 55 s). In a
+        // long run that limit would outlive the test that set it and kill the process part-way through the suite.
+        set_time_limit(0);
+
         return parent::setUpTraits();
     }
 
