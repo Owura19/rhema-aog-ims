@@ -97,6 +97,8 @@
     </div>
 </div>
 
+@include('finance._funeral_card')
+
 <div class="grid-2" style="margin-bottom:20px;">
 
     <!-- By Type -->

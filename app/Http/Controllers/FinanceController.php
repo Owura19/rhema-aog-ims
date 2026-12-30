@@ -782,10 +782,18 @@ class FinanceController extends Controller
             };
         }
 
+        // The read-only "Funeral Board" card: only for someone who may see both Finance and Funeral. It follows the
+        // same period as the report but is never added to the figures above (and is not in the PDF or Excel export).
+        $funeral = null;
+        if ($request->user()->can('view finance') && $request->user()->can('view funeral')) {
+            $funeral = app(\App\Services\Funeral\FuneralFinanceSummary::class)
+                ->for($from, $to, (int) $year, $month ? (int) $month : null);
+        }
+
         return view('finance.report', compact(
             'income', 'expense', 'balance',
             'byType', 'monthRows', 'topGivers',
-            'year', 'month', 'dateFrom', 'dateTo', 'ranged', 'rangeLabel', 'rangeError'
+            'year', 'month', 'dateFrom', 'dateTo', 'ranged', 'rangeLabel', 'rangeError', 'funeral'
         ));
     }
 
