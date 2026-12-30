@@ -8,7 +8,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * The roles and permissions production has (11 roles, 43 permissions).
+ * The roles and permissions production has (12 roles, 49 permissions).
  * Kept in line with production: RolesAndPermissionsSeederTest checks a fresh
  * seed gives exactly these sets. New permissions reach production through a
  * migration; add them here too so fresh installs match.
@@ -32,6 +32,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'edit members',
             'delete members',
             'view families',               // the Families list and household pages (production: migration 2026_12_21_100000)
+            'view funeral',                // funeral board records on the profile and the Funeral page (migration 2026_12_22_100000)
+            'manage funeral',              // link and unlink funeral memberships (migration 2026_12_22_100000)
 
             // Visitors
             'view visitors',
@@ -125,6 +127,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $pastor = Role::firstOrCreate(['name' => 'Pastor']);
         $pastor->givePermissionTo([
             'view members',
+            'view funeral',
             'view families',
             'view visitors',
             'view attendance',
@@ -259,5 +262,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'view devotions',
             'review translations',
         ]);
+
+        // Funeral Officer - the funeral board's records (standalone; nothing posts to the ledger)
+        $funeralOfficer = Role::firstOrCreate(['name' => 'Funeral Officer']);
+        $funeralOfficer->givePermissionTo(['view funeral', 'manage funeral']);
     }
 }
