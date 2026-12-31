@@ -12,6 +12,7 @@ use App\Services\Funeral\FuneralArrearsList;
 use App\Services\Funeral\FuneralFacts;
 use App\Services\Funeral\FuneralLinker;
 use App\Services\Funeral\FuneralStanding;
+use App\Services\Funeral\FuneralStandingColumn;
 use App\Services\Harvest\NameMatcher;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
@@ -27,10 +28,10 @@ use InvalidArgumentException;
  */
 class FuneralController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, FuneralStandingColumn $column): View
     {
         $search = trim((string) $request->query('q', ''));
-        $rows = FuneralMembership::query()
+        $query = FuneralMembership::query()
             ->whereNotNull('funeral_memberships.member_id')
             ->leftJoin('members', 'members.id', '=', 'funeral_memberships.member_id')
             ->select('funeral_memberships.*', 'members.first_name as m_first', 'members.last_name as m_last', 'members.member_id as m_code')
@@ -39,23 +40,47 @@ class FuneralController extends Controller
                 ->orWhere('members.first_name', 'like', "%{$search}%")
                 ->orWhere('members.last_name', 'like', "%{$search}%")
                 ->orWhere('members.member_id', 'like', "%{$search}%")))
-            ->orderBy('funeral_memberships.funeral_member_no')
-            ->paginate(50)->withQueryString();
+            ->orderBy('funeral_memberships.funeral_member_no');
 
-        return view('funeral.index', ['rows' => $rows, 'search' => $search] + $this->counts());
+        [$rows, $standings, $meta, $filter] = $this->withStanding($request, $column, $query, 'funeral.index');
+
+        return view('funeral.index', ['rows' => $rows, 'search' => $search, 'standings' => $standings, 'standingMeta' => $meta, 'standingFilter' => $filter] + $this->counts());
     }
 
-    public function holding(Request $request): View
+    public function holding(Request $request, FuneralStandingColumn $column): View
     {
         $search = trim((string) $request->query('q', ''));
-        $rows = FuneralMembership::whereNull('member_id')
+        $query = FuneralMembership::whereNull('member_id')
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('funeral_member_no', $search)->orWhere('full_name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))
             ->withCount(['duesPayments', 'levyPayments'])
-            ->orderBy('funeral_member_no')
-            ->paginate(50)->withQueryString();
+            ->orderBy('funeral_member_no');
 
-        return view('funeral.holding', ['rows' => $rows, 'search' => $search] + $this->counts());
+        [$rows, $standings, $meta, $filter] = $this->withStanding($request, $column, $query, 'funeral.holding');
+
+        return view('funeral.holding', ['rows' => $rows, 'search' => $search, 'standings' => $standings, 'standingMeta' => $meta, 'standingFilter' => $filter] + $this->counts());
+    }
+
+    /**
+     * Page the list and work out the standing of the rows shown. No filter: page in SQL, then standing for those rows only.
+     * A filter: standing for every matching-search row, then filter and page in PHP. With nothing imported there is no
+     * standing, so the filter is ignored and nobody is hidden.
+     *
+     * @return array{0: \Illuminate\Contracts\Pagination\LengthAwarePaginator, 1: array, 2: array, 3: string}
+     */
+    private function withStanding(Request $request, FuneralStandingColumn $column, $query, string $routeName): array
+    {
+        $meta = $column->meta();
+        $filter = $meta['has_records'] ? $column->filter($request) : '';
+
+        if ($filter !== '') {
+            [$rows, $standings] = $column->filteredPage($query->get(), $filter, $request, route($routeName));
+        } else {
+            $rows = $query->paginate(FuneralStandingColumn::PER_PAGE)->withQueryString();
+            $standings = $meta['has_records'] ? $column->forRows($rows->items()) : [];
+        }
+
+        return [$rows, $standings, $meta, $filter];
     }
 
     public function events(): View
