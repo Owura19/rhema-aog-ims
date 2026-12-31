@@ -232,6 +232,42 @@ class FuneralStandingTest extends TestCase
         $this->assertSame(['2026-12', '2027-01'], array_column($this->standing($m, '2027-02-15')['dues']['unpaid'], 'period'));
     }
 
+    public function test_an_inactive_member_with_no_withdrawal_date_needs_review_and_no_dues_accrue(): void
+    {
+        $m = $this->membership(['dues_start' => '2020-01', 'is_active' => false, 'withdrawal_date' => null]);
+        $this->paidDues($m, '2020-01');
+
+        $s = $this->standing($m);
+
+        $this->assertSame('needs_review', $s['verdict']);
+        $this->assertSame('inactive_undated', $s['needs_review']);
+        $this->assertTrue($s['inactive']);
+        $this->assertSame(0, $s['dues']['months_due']);
+        $this->assertSame([], $s['dues']['unpaid']);
+        $this->assertSame(0, $s['dues']['arrears_total']['cents']);
+        $this->assertNull($s['dues']['current_month']);
+        $this->assertSame(0, $s['total_owed']['cents']);
+        $this->assertSame('2020-01', $s['dues_start'], 'the start month is still shown');
+    }
+
+    public function test_needs_review_comes_before_start_needed_and_goes_away_once_a_withdrawal_date_is_set(): void
+    {
+        $m = $this->membership(['dues_start' => null, 'is_active' => false]);
+        $this->assertSame('needs_review', $this->standing($m)['verdict']);
+
+        $m->update(['withdrawal_date' => '2026-03-31', 'dues_start' => '2026-01']);
+
+        $s = $this->standing($m->fresh());
+        $this->assertNull($s['needs_review']);
+        $this->assertSame('arrears', $s['verdict']);
+        $this->assertSame(['2026-01', '2026-02', '2026-03'], array_column($s['dues']['unpaid'], 'period'));
+    }
+
+    public function test_an_active_member_is_never_flagged_for_review(): void
+    {
+        $this->assertNull($this->standing($this->membership(['dues_start' => '2026-06']))['needs_review']);
+    }
+
     // ── advance months ──────────────────────────────────────────────────────
 
     public function test_advance_dues_are_paid_through_the_end_of_the_unbroken_run(): void

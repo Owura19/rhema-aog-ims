@@ -24,7 +24,9 @@ use Illuminate\Support\Facades\DB;
  * what is owed is the amount still unpaid. When a membership SHOULD have a row for an imported event
  * (FuneralLevyRule) but has none, the levies are "not calculated" and the verdict is never "good".
  *
- * Verdict: start_needed (no dues_start), arrears (any unpaid month or levy), levies_not_calculated, good.
+ * Verdict: needs_review (inactive but no withdrawal date: nobody can say when dues should stop, so none accrue
+ * and a person must look), start_needed (no dues_start), arrears (any unpaid month or levy),
+ * levies_not_calculated, good.
  * Every result says what the records run to, so a number is never read as final.
  *
  * Money is whole pesewas (ints) in the calculation, formatted as "12.50" in the result.
@@ -93,10 +95,13 @@ class FuneralStanding
         $start = FuneralLevyRule::validMonth($m->dues_start) ? $m->dues_start : null;
         $withdrawalMonth = $m->withdrawal_date?->format('Y-m');
 
-        $dues = $this->dues($start, $withdrawalMonth, $paidByPeriod, $c);
+        // Inactive with no withdrawal date: dues must not pile up silently, so none accrue until someone sets the date.
+        $review = ! $m->is_active && $m->withdrawal_date === null;
+        $dues = $this->dues($review ? null : $start, $withdrawalMonth, $paidByPeriod, $c);
         $levies = $this->levies($m, $liabilities, $levyPaid, $c);
 
         $verdict = match (true) {
+            $review => 'needs_review',
             $start === null => 'start_needed',
             $dues['months_unpaid'] > 0 || $levies['unpaid_count'] > 0 => 'arrears',
             ! $levies['calculated'] => 'levies_not_calculated',
@@ -114,6 +119,7 @@ class FuneralStanding
             'withdrawn' => $m->withdrawal_date !== null,
             'withdrawal_month' => $withdrawalMonth,
             'inactive' => ! $m->is_active,
+            'needs_review' => $review ? 'inactive_undated' : null,
             'dues' => $dues,
             'levies' => $levies,
             'total_owed' => ['amount' => self::money($owed), 'cents' => $owed],
