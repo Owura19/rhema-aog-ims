@@ -12,6 +12,7 @@ Route::middleware(['no-store'])->prefix('funeral')->name('funeral.')->group(func
         Route::get('/', [FuneralController::class, 'index'])->name('index');
         Route::get('/not-linked', [FuneralController::class, 'holding'])->name('holding');
         Route::get('/events', [FuneralController::class, 'events'])->name('events');
+        Route::get('/arrears', [FuneralController::class, 'arrears'])->name('arrears');
         Route::get('/{membership}', [FuneralController::class, 'show'])->whereNumber('membership')->name('show');
     });
 

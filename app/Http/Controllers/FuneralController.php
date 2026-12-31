@@ -8,12 +8,14 @@ use App\Models\FuneralEvent;
 use App\Models\FuneralLevyPayment;
 use App\Models\FuneralMembership;
 use App\Models\Member;
+use App\Services\Funeral\FuneralArrearsList;
 use App\Services\Funeral\FuneralFacts;
 use App\Services\Funeral\FuneralLinker;
 use App\Services\Funeral\FuneralStanding;
 use App\Services\Harvest\NameMatcher;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -64,6 +66,20 @@ class FuneralController extends Controller
             ->get();
 
         return view('funeral.events', ['events' => $events] + $this->counts());
+    }
+
+    /** Who is behind, from FuneralStanding. Read-only; 50 to a page; the figures are "per records to <date>". */
+    public function arrears(Request $request, FuneralArrearsList $list): View
+    {
+        $data = $list->build($request->query());
+        $perPage = 50;
+        $page = max(1, (int) $request->query('page', 1));
+        $rows = new LengthAwarePaginator(
+            array_slice($data['rows'], ($page - 1) * $perPage, $perPage), count($data['rows']), $perPage, $page,
+            ['path' => route('funeral.arrears'), 'query' => $request->except('page')],
+        );
+
+        return view('funeral.arrears', ['rows' => $rows, 'summary' => $data['summary'], 'attention' => $data['attention'], 'filters' => $data['filters'], 'meta' => $data['meta']] + $this->counts());
     }
 
     public function show(Request $request, FuneralMembership $membership): View

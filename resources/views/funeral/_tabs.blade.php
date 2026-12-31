@@ -4,6 +4,7 @@
         ['key' => 'linked',  'route' => 'funeral.index',   'label' => 'Linked members ('.$linkedCount.')',    'icon' => 'fa-link'],
         ['key' => 'holding', 'route' => 'funeral.holding', 'label' => 'Not yet linked ('.$holdingCount.')',   'icon' => 'fa-inbox'],
         ['key' => 'events',  'route' => 'funeral.events',  'label' => 'Funerals and levies',                  'icon' => 'fa-dove'],
+        ['key' => 'arrears', 'route' => 'funeral.arrears', 'label' => 'Arrears',                              'icon' => 'fa-exclamation-circle'],
     ];
 @endphp
 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
