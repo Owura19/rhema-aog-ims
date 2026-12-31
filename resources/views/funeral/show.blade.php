@@ -59,6 +59,8 @@
     @endif
 @endcan
 
+@include('funeral._standing_panel', ['standing' => $standing])
+
 <div class="card" style="margin-bottom:20px;">
     <div class="card-header"><div class="card-title">Dues and levies</div></div>
     <div class="card-body">

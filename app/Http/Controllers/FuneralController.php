@@ -10,6 +10,7 @@ use App\Models\FuneralMembership;
 use App\Models\Member;
 use App\Services\Funeral\FuneralFacts;
 use App\Services\Funeral\FuneralLinker;
+use App\Services\Funeral\FuneralStanding;
 use App\Services\Harvest\NameMatcher;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
@@ -90,6 +91,7 @@ class FuneralController extends Controller
         return view('funeral.show', [
             'membership' => $membership->load('member'),
             'facts' => $facts->for($membership),
+            'standing' => app(FuneralStanding::class)->for($membership),   // its own variable: never set on the model
             'recordsTo' => $facts->recordsTo(),
             'dues' => $membership->duesPayments()->orderByDesc('period')->orderByDesc('id')->limit(60)->get(),
             'levies' => $membership->levyPayments()->with('event')->get()->sortByDesc(fn ($l) => $l->event?->date_recorded),
