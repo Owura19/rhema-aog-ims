@@ -2,8 +2,12 @@
 
 namespace App\Services\Funeral;
 
+use App\Models\FuneralChange;
 use App\Models\FuneralImportRun;
+use App\Models\FuneralMembership;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -46,6 +50,98 @@ class FuneralLiabilityBackfill
         }
 
         return $totals;
+    }
+
+    /**
+     * What ONE membership should owe under the rule, against what is already written. Reads only.
+     *
+     * @return array{owed: int, existing: int, to_add: int, cents: int, amount: string, kept: int, kept_cents: int, kept_amount: string, missing: list<array{event_id: int, cents: int}>}
+     *
+     * "kept" counts rows already on record for an imported event that the rule no longer says this membership owes
+     * (a later start month, an earlier withdrawal). They are left alone and still count as owed.
+     */
+    public function previewFor(int $membershipId): array
+    {
+        $m = DB::table('funeral_memberships')->where('id', $membershipId)->first(['id', 'dues_start', 'withdrawal_date', 'is_active'])
+            ?? throw new InvalidArgumentException('That funeral membership does not exist.');
+
+        return $this->previewRow($m);
+    }
+
+    /**
+     * Insert the rows previewFor() says are missing, nothing else: no row is updated or deleted, and a repeat adds nothing.
+     * One funeral_changes row says how many levies were added; counts only, no name.
+     *
+     * @return array{added: int, cents: int, amount: string}
+     */
+    public function applyFor(int $membershipId, User $by): array
+    {
+        return DB::transaction(function () use ($membershipId, $by) {
+            $m = FuneralMembership::lockForUpdate()->find($membershipId)
+                ?? throw new InvalidArgumentException('That funeral membership does not exist.');
+            $preview = $this->previewRow((object) ['id' => $m->id, 'dues_start' => $m->dues_start, 'withdrawal_date' => $m->withdrawal_date?->toDateString(), 'is_active' => $m->is_active]);
+
+            $now = now();
+            $rows = array_map(fn (array $x) => [
+                'funeral_event_id' => $x['event_id'], 'funeral_membership_id' => $m->id, 'amount_due' => self::money($x['cents']),
+                'source' => 'backfill', 'created_by' => $by->id, 'created_at' => $now, 'updated_at' => $now,
+            ], $preview['missing']);
+            $added = $rows === [] ? 0 : DB::table('funeral_levy_liabilities')->insertOrIgnore($rows);
+            $cents = $added === count($rows) ? $preview['cents'] : 0;
+
+            if ($added > 0) {
+                FuneralChange::create([
+                    'funeral_membership_id' => $m->id, 'member_id' => $m->member_id, 'user_id' => $by->id, 'user_name' => $by->name,
+                    'source' => 'start', 'field' => 'levy_liabilities', 'old_value' => null,
+                    'new_value' => 'Added '.$added.' '.($added === 1 ? 'levy' : 'levies').' totalling GH₵ '.number_format($cents / 100, 2),
+                    'reason' => 'Levies from earlier funerals that the dues start month, reinstatement or withdrawal date now covers. Existing levy rows were not changed.',
+                ]);
+            }
+
+            return ['added' => $added, 'cents' => $cents, 'amount' => self::money($cents)];
+        });
+    }
+
+    private function previewRow(object $m): array
+    {
+        $existing = [];
+        foreach (DB::table('funeral_levy_liabilities')->where('funeral_membership_id', $m->id)->get(['funeral_event_id', 'amount_due']) as $r) {
+            $existing[(int) $r->funeral_event_id] = (int) round(((float) $r->amount_due) * 100);
+        }
+
+        $c = ['owed' => 0, 'existing' => 0, 'to_add' => 0, 'cents' => 0, 'kept' => 0, 'kept_cents' => 0, 'missing' => []];
+        foreach (DB::table('funeral_events')->where('origin', 'imported')->where('status', 'ACTIVE')->whereNotNull('date_recorded')->orderBy('id')->get(['id', 'date_recorded', 'levy_amount']) as $e) {
+            $cents = (int) round(((float) $e->levy_amount) * 100);
+            if ($cents <= 0) {
+                continue;
+            }
+            $has = isset($existing[(int) $e->id]);
+            if (! $this->rule->owes($m->dues_start, $m->withdrawal_date, (bool) $m->is_active, $e->date_recorded)) {
+                if ($has) {
+                    $c['kept']++;
+                    $c['kept_cents'] += $existing[(int) $e->id];
+                }
+
+                continue;
+            }
+            $c['owed']++;
+            if ($has) {
+                $c['existing']++;
+            } else {
+                $c['to_add']++;
+                $c['cents'] += $cents;
+                $c['missing'][] = ['event_id' => (int) $e->id, 'cents' => $cents];
+            }
+        }
+        $c['amount'] = self::money($c['cents']);
+        $c['kept_amount'] = self::money($c['kept_cents']);
+
+        return $c;
+    }
+
+    private static function money(int $pesewas): string
+    {
+        return intdiv($pesewas, 100).'.'.str_pad((string) ($pesewas % 100), 2, '0', STR_PAD_LEFT);
     }
 
     private function work(bool $dry): array

@@ -124,7 +124,7 @@ class FuneralSurfacesPinnedTest extends TestCase
     /** What the collections schema (stage 1) may add to an existing row, and the value it must hold. */
     private const NEW_COLUMN_DEFAULTS = [
         'origin' => 'imported', 'status' => 'ACTIVE', 'raised_by' => null, 'recorded_by' => null, 'voided_by' => null,
-        'void_reason' => null, 'voided_at' => null, 'notes' => null, 'withdrawn_by' => null,
+        'void_reason' => null, 'voided_at' => null, 'notes' => null, 'withdrawn_by' => null, 'reason' => null,
     ];
 
     /** The snapshot cut back to the keys of $expected; every other key is reported in $extras by path. */

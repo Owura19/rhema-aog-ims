@@ -10,7 +10,9 @@ use App\Models\FuneralMembership;
 use App\Models\Member;
 use App\Services\Funeral\FuneralArrearsList;
 use App\Services\Funeral\FuneralFacts;
+use App\Services\Funeral\FuneralLiabilityBackfill;
 use App\Services\Funeral\FuneralLinker;
+use App\Services\Funeral\FuneralMembershipActions;
 use App\Services\Funeral\FuneralStanding;
 use App\Services\Funeral\FuneralStandingColumn;
 use App\Services\Harvest\NameMatcher;
@@ -138,6 +140,7 @@ class FuneralController extends Controller
             'levies' => $membership->levyPayments()->with('event')->get()->sortByDesc(fn ($l) => $l->event?->date_recorded),
             'changes' => FuneralChange::where('funeral_membership_id', $membership->id)->orderByDesc('id')->limit(50)->get(),
             'suggestions' => $suggestions, 'results' => $results, 'search' => $search, 'linkedCounts' => $linkedCounts,
+            'levyPreview' => $request->user()->can('manage funeral') ? app(FuneralLiabilityBackfill::class)->previewFor($membership->id) : null,
         ] + $this->counts());
     }
 
@@ -169,6 +172,78 @@ class FuneralController extends Controller
         }
 
         return redirect()->route('funeral.show', $membership)->with('success', 'Unlinked. It is back in the "Not yet linked" list.');
+    }
+
+    public function withdraw(Request $request, FuneralMembership $membership, FuneralMembershipActions $actions): RedirectResponse
+    {
+        return $this->changed($request, $membership, 'Withdrawal recorded.',
+            fn () => $actions->withdraw($membership->id, $this->text($request, 'date'), $this->text($request, 'reason'), $request->user()));
+    }
+
+    public function reinstate(Request $request, FuneralMembership $membership, FuneralMembershipActions $actions): RedirectResponse
+    {
+        $keep = $this->text($request, 'start_choice') === 'keep';
+        $message = $keep
+            ? 'Reinstated. Keeping the old start month ('.$membership->dues_start.') means the months since they left will show as owed.'
+            : 'Reinstated.';
+
+        return $this->changed($request, $membership, $message, function () use ($request, $membership, $actions, $keep) {
+            $choice = $this->text($request, 'start_choice');
+            if (! in_array($choice, ['keep', 'new'], true)) {
+                throw new InvalidArgumentException('Choose whether to keep the old start month or give a new one.');
+            }
+
+            return $actions->reinstate($membership->id, $keep ? null : $this->text($request, 'start_month'), $this->text($request, 'reason'), $request->user());
+        });
+    }
+
+    public function setStart(Request $request, FuneralMembership $membership, FuneralMembershipActions $actions): RedirectResponse
+    {
+        return $this->changed($request, $membership, 'Dues start month saved.',
+            fn () => $actions->setStart($membership->id, $this->text($request, 'month'), $this->text($request, 'reason'), $request->user()));
+    }
+
+    /** What adding the missing levies would do, before anything is written. */
+    public function leviesPreview(FuneralMembership $membership, FuneralLiabilityBackfill $backfill): View
+    {
+        return view('funeral.levies', ['membership' => $membership, 'preview' => $backfill->previewFor($membership->id)] + $this->counts());
+    }
+
+    /** Insert the missing levy rows. Existing rows are never changed. */
+    public function leviesConfirm(Request $request, FuneralMembership $membership, FuneralLiabilityBackfill $backfill): RedirectResponse
+    {
+        $result = $backfill->applyFor($membership->id, $request->user());
+
+        return redirect()->route('funeral.show', $membership)->with('success', $result['added'] === 0
+            ? 'Nothing to add: every levy this member owes is already on record.'
+            : 'Added '.$result['added'].' '.($result['added'] === 1 ? 'levy' : 'levies').' totalling GH₵ '.number_format($result['cents'] / 100, 2).'.');
+    }
+
+    /** Run a change; a refusal goes back to the form with what was typed. Afterwards say what it means for the levies. */
+    private function changed(Request $request, FuneralMembership $membership, string $message, callable $do): RedirectResponse
+    {
+        try {
+            $do();
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $levies = app(FuneralLiabilityBackfill::class)->previewFor($membership->id);
+        if ($levies['to_add'] > 0) {
+            return redirect()->route('funeral.levies.preview', $membership)->with('success', $message.' Some levies need adding: check them below.');
+        }
+        if ($levies['kept'] > 0) {
+            $message .= ' '.($levies['kept'] === 1 ? '1 levy already on record is kept and still counts.' : $levies['kept'].' levies already on record are kept and still count.');
+        }
+
+        return redirect()->route('funeral.show', $membership)->with('success', $message);
+    }
+
+    private function text(Request $request, string $key): string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) ? $value : '';
     }
 
     /** Rhema members whose name or phone matches this funeral member. */

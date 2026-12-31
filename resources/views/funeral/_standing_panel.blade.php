@@ -30,6 +30,9 @@
             <div style="{{ $notice }} background:#f1f5f9; color:#475569;">No funeral records have been imported yet, so there is nothing to work out.</div>
         @elseif($verdict === 'needs_review')
             <div style="{{ $notice }} background:#fef3c7; color:#92400e;">Marked not active but no date of leaving. No dues are counted until a withdrawal date is set.</div>
+            @can('manage funeral')
+                <div style="margin-bottom:12px;"><a href="#withdraw-form" class="btn-outline btn-sm">Set date left</a> <a href="#reinstate-form" class="btn-outline btn-sm">Actually active</a></div>
+            @endcan
         @elseif($verdict === 'start_needed')
             <div style="{{ $notice }} background:#fef3c7; color:#92400e;">No dues start month is on record, so dues cannot be worked out. Nothing is counted for this member.</div>
         @else

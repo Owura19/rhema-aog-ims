@@ -57,6 +57,7 @@
         </div>
     </div>
     @endif
+    @include('funeral._manage_forms')
 @endcan
 
 @include('funeral._standing_panel', ['standing' => $standing])
@@ -124,7 +125,7 @@
             <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
             <tbody>
                 @forelse($changes as $c)
-                <tr><td>{{ $c->created_at?->format('j M Y H:i') }}</td><td>{{ $c->user_name ?? 'System' }}</td><td>{{ $c->new_value }}</td></tr>
+                <tr><td>{{ $c->created_at?->format('j M Y H:i') }}</td><td>{{ $c->user_name ?? 'System' }}</td><td>{{ $c->new_value }}@if($c->reason)<div style="font-size:12px; color:#64748b;">Reason: {{ $c->reason }}</div>@endif</td></tr>
                 @empty
                 <tr><td colspan="3" style="text-align:center; padding:24px; color:#94a3b8;">No history.</td></tr>
                 @endforelse
