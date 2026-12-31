@@ -183,9 +183,11 @@ class FuneralController extends Controller
     public function reinstate(Request $request, FuneralMembership $membership, FuneralMembershipActions $actions): RedirectResponse
     {
         $keep = $this->text($request, 'start_choice') === 'keep';
-        $message = $keep
-            ? 'Reinstated. Keeping the old start month ('.$membership->dues_start.') means the months since they left will show as owed.'
-            : 'Reinstated.';
+        $message = match (true) {
+            $keep && $membership->withdrawal_date !== null => 'Reinstated. Keeping the old start month ('.$membership->dues_start.') means the months since they left will show as owed.',
+            $keep => 'Marked active. The dues start month stays at '.$membership->dues_start.'.',
+            default => 'Reinstated.',
+        };
 
         return $this->changed($request, $membership, $message, function () use ($request, $membership, $actions, $keep) {
             $choice = $this->text($request, 'start_choice');

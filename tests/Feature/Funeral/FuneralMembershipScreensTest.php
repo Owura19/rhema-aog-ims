@@ -191,6 +191,97 @@ class FuneralMembershipScreensTest extends TestCase
             ->assertSee('Keeping the old start month (2026-01) means every month since they left will show as owed.');
     }
 
+    /** Which of the two start-month radios is checked on the reinstate form: 'new', 'keep', or null for neither. */
+    private function checkedChoice(string $html): ?string
+    {
+        foreach (['new', 'keep'] as $choice) {
+            if (preg_match('/<input type="radio" name="start_choice" value="'.$choice.'" checked/', $html)) {
+                return $choice;
+            }
+        }
+
+        return null;
+    }
+
+    private function reinstateForm(FuneralMembership $m): string
+    {
+        return $this->actingAs($this->officer())->get(route('funeral.show', $m))->assertOk()->getContent();
+    }
+
+    public function test_a_withdrawn_member_defaults_to_a_new_start_month_with_the_gap_warning_on_keep(): void
+    {
+        $html = $this->reinstateForm($this->withdrawnMember());
+
+        $this->assertSame('new', $this->checkedChoice($html));
+        $this->assertStringContainsString('value="keep"', $html);
+        $this->assertStringContainsString('Keeping the old start month (2026-01) means every month since they left will show as owed.', $html);
+        $this->assertStringContainsString('value="2027-01"', $html);
+    }
+
+    public function test_a_needs_review_member_with_a_start_defaults_to_keeping_it_and_shows_no_gap_warning(): void
+    {
+        $m = $this->membership(['is_active' => false, 'dues_start' => '2025-04']);
+
+        $html = $this->reinstateForm($m);
+
+        $this->assertSame('keep', $this->checkedChoice($html));
+        $this->assertStringContainsString('Keep the old start month (2025-04)', $html);
+        $this->assertStringContainsString('value="new"', $html);                 // the new-month option is still there
+        $this->assertStringNotContainsString('since they left', $html);
+    }
+
+    public function test_a_needs_review_member_without_a_start_has_only_the_new_month_option_preselected(): void
+    {
+        $m = $this->membership(['is_active' => false, 'dues_start' => null]);
+
+        $html = $this->reinstateForm($m);
+
+        $this->assertSame('new', $this->checkedChoice($html));
+        $this->assertStringNotContainsString('value="keep"', $html);
+        $this->assertStringNotContainsString('since they left', $html);
+    }
+
+    public function test_a_needs_review_member_with_a_malformed_start_is_treated_as_having_none(): void
+    {
+        $m = $this->membership(['is_active' => false, 'dues_start' => '2025-13']);
+
+        $html = $this->reinstateForm($m);
+
+        $this->assertSame('new', $this->checkedChoice($html));
+        $this->assertStringNotContainsString('value="keep"', $html);
+    }
+
+    public function test_submitting_the_needs_review_form_untouched_leaves_the_start_month_alone(): void
+    {
+        $m = $this->membership(['is_active' => false, 'dues_start' => '2025-04']);
+
+        // What the browser sends with nothing changed: the preselected radio, the month box's own default, and a reason.
+        $this->actingAs($this->officer())->post(route('funeral.reinstate', $m), ['start_choice' => 'keep', 'start_month' => '2027-01', 'reason' => 'Still a member'])
+            ->assertSessionHas('success');
+
+        $m = $m->fresh();
+        $this->assertTrue($m->is_active);
+        $this->assertSame('2025-04', $m->dues_start);
+        $this->assertSame(['withdrawal'], FuneralChange::where('funeral_membership_id', $m->id)->pluck('field')->all());     // no dues_start row
+        $this->assertStringNotContainsString('since they left', session('success'));
+        $this->assertStringContainsString('2025-04', session('success'));
+    }
+
+    public function test_a_failed_reinstate_restores_what_was_chosen(): void
+    {
+        $m = $this->membership(['is_active' => false, 'dues_start' => '2025-04']);
+        $officer = $this->officer();
+
+        $this->actingAs($officer)->from(route('funeral.show', $m))
+            ->post(route('funeral.reinstate', $m), ['start_choice' => 'new', 'start_month' => '2026-12', 'reason' => ''])
+            ->assertSessionHas('error');
+
+        $html = $this->actingAs($officer)->get(route('funeral.show', $m))->assertOk()->getContent();
+        $this->assertSame('new', $this->checkedChoice($html));
+        $this->assertStringContainsString('value="2026-12"', $html);
+        $this->assertSame('2025-04', $m->fresh()->dues_start);
+    }
+
     public function test_an_unknown_start_choice_is_refused(): void
     {
         $m = $this->withdrawnMember();

@@ -7,6 +7,11 @@
     $earliest = \App\Services\Funeral\FuneralMembershipActions::EARLIEST_START;
     $latest = \App\Services\Funeral\FuneralMembershipActions::latestStart();
     $label = 'font-size:12px; color:#64748b; font-weight:600; display:block; margin-bottom:3px;';
+    $hasStart = \App\Services\Funeral\FuneralLevyRule::validMonth($membership->dues_start);
+    // Someone who left: start again from this month. Someone who never left (needs review): keep the start month on record.
+    // No valid start month on record: a new one is the only choice.
+    $defaultChoice = (! $withdrawn && $hasStart) ? 'keep' : 'new';
+    $choice = old('start_choice', $defaultChoice);
     $kept = 'Levies already on record are kept and still count, even if the new month or date would not have charged them.';
 @endphp
 
@@ -50,11 +55,13 @@
         <form method="POST" action="{{ route('funeral.reinstate', $membership) }}">
             @csrf
             <div style="margin-bottom:8px;">
-                <label style="display:block; font-size:14px;"><input type="radio" name="start_choice" value="new" {{ old('start_choice', 'new') === 'new' ? 'checked' : '' }}> Dues start again from
+                <label style="display:block; font-size:14px;"><input type="radio" name="start_choice" value="new" {{ $choice === 'new' || ! $hasStart ? 'checked' : '' }}> Dues start again from
                     <input type="month" name="start_month" min="{{ $earliest }}" max="{{ $latest }}" value="{{ old('start_month', now()->format('Y-m')) }}" class="form-control" style="display:inline-block; width:auto;" aria-label="New dues start month"></label>
-                @if($membership->dues_start && \App\Services\Funeral\FuneralLevyRule::validMonth($membership->dues_start))
-                    <label style="display:block; font-size:14px; margin-top:6px;"><input type="radio" name="start_choice" value="keep" {{ old('start_choice') === 'keep' ? 'checked' : '' }}> Keep the old start month ({{ $membership->dues_start }})</label>
-                    <div style="font-size:12px; color:#92400e; margin:4px 0 0 22px;">Keeping the old start month ({{ $membership->dues_start }}) means every month since they left will show as owed.</div>
+                @if($hasStart)
+                    <label style="display:block; font-size:14px; margin-top:6px;"><input type="radio" name="start_choice" value="keep" {{ $choice === 'keep' ? 'checked' : '' }}> Keep the old start month ({{ $membership->dues_start }})</label>
+                    @if($withdrawn)
+                        <div style="font-size:12px; color:#92400e; margin:4px 0 0 22px;">Keeping the old start month ({{ $membership->dues_start }}) means every month since they left will show as owed.</div>
+                    @endif
                 @endif
             </div>
             <div class="filter-bar">
