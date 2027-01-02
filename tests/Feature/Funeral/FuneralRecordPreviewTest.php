@@ -469,7 +469,8 @@ class FuneralRecordPreviewTest extends TestCase
         }
 
         $this->assertSame($few, $count($preview));
-        $this->assertSame($fewSearch, $count(['q' => 'Zz']));
+        // A search is two queries (funeral records, then church members); the second is skipped once ten records fill the list, so it can only shrink.
+        $this->assertLessThanOrEqual($fewSearch, $count(['q' => 'Zz']));
         $this->assertLessThanOrEqual(25, $few);
     }
 }

@@ -147,7 +147,7 @@ class FuneralMembershipActions
         return $day;
     }
 
-    private function checkStart(string $month): void
+    public function checkStart(string $month): void
     {
         if (! FuneralLevyRule::validMonth($month)) {
             throw new InvalidArgumentException('The start month must be a year and month like 2027-01.');

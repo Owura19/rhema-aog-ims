@@ -24,7 +24,7 @@ use Illuminate\View\View;
  */
 class FuneralRecordController extends Controller
 {
-    public function show(Request $request, FuneralStanding $standing, FuneralDuesRates $rates, FuneralDuesAllocator $allocator): View
+    public function show(Request $request, FuneralStanding $standing, FuneralDuesRates $rates, FuneralDuesAllocator $allocator): View|RedirectResponse
     {
         $today = Carbon::today()->toDateString();
         $canManage = $request->user()->can('manage funeral');
@@ -43,7 +43,22 @@ class FuneralRecordController extends Controller
             'notes' => mb_substr($this->text($request, 'notes'), 0, 500),
         ];
 
+        $person = null;
+        $personId = $this->text($request, 'person');
         $id = $this->text($request, 'm');
+        if ($id === '' && $personId !== '') {
+            // A church member picked from the search who has no funeral record (or one who does: go to that record).
+            $church = ctype_digit($personId) && strlen($personId) <= 10
+                ? DB::table('members')->whereNull('deleted_at')->where('id', (int) $personId)->first(['id', 'first_name', 'last_name', 'membership_status']) : null;
+            if ($church === null) {
+                $notFound = true;
+            } elseif (($existing = DB::table('funeral_memberships')->where('member_id', $church->id)->orderBy('funeral_member_no')->value('id')) !== null) {
+                return redirect()->route('funeral.record', ['m' => $existing]);
+            } else {
+                $person = ['id' => (int) $church->id, 'name' => trim($church->first_name.' '.$church->last_name), 'status' => (string) $church->membership_status,
+                    'deceased' => $church->membership_status === 'Deceased', 'canEnrol' => $canManage];
+            }
+        }
         if ($id !== '') {
             $row = ctype_digit($id) && strlen($id) <= 10 ? $this->find((int) $id) : null;
             if ($row === null) {
@@ -56,7 +71,7 @@ class FuneralRecordController extends Controller
         $earliest = $canManage ? $cutover : max($cutover, Carbon::today()->subDays(FuneralDuesAllocator::BACKDATE_DAYS)->toDateString());
 
         return view('funeral.record', [
-            'q' => $q, 'results' => $results, 'member' => $member, 'notFound' => $notFound, 'preview' => $preview, 'form' => $form,
+            'q' => $q, 'results' => $results, 'member' => $member, 'person' => $person, 'notFound' => $notFound, 'preview' => $preview, 'form' => $form,
             'recordingEnabled' => (bool) config('funeral.recording_enabled'),
             'dateMin' => $earliest, 'dateMax' => $today, 'methods' => FuneralDuesAllocator::METHODS,
             // A link to the membership page only for someone who can open it AND use the fix forms there.
@@ -160,12 +175,16 @@ class FuneralRecordController extends Controller
         return $out;
     }
 
-    /** Up to 10 by funeral number or by the name the Funeral pages show (church name if linked, funeral-record name if not). */
+    /**
+     * Up to 10 in all. First funeral records, by funeral number or by the name the Funeral pages show (church name if linked,
+     * funeral-record name if not). Then, by NAME only, church members who have no funeral record at all (not by phone, Rhema
+     * member ID or envelope number, and none of those is selected). A member who has a record shows once, as the record.
+     */
     private function search(string $q): array
     {
         $like = '%'.addcslashes($q, '%_\\').'%';
 
-        return $this->base()
+        $records = $this->base()
             ->where(function ($w) use ($q, $like) {
                 if (ctype_digit($q) && strlen($q) <= 10) {
                     $w->orWhere('funeral_memberships.funeral_member_no', $q);
@@ -175,6 +194,21 @@ class FuneralRecordController extends Controller
             })
             ->orderBy('funeral_memberships.funeral_member_no')->limit(10)->get()
             ->map(fn ($r) => ['id' => (int) $r->id, 'no' => (int) $r->funeral_member_no, 'name' => $this->nameOf($r), 'status' => $this->statusOf($r)])->all();
+
+        $room = 10 - count($records);
+        if ($room <= 0 || ctype_digit($q)) {
+            return $records;
+        }
+
+        $people = DB::table('members')->whereNull('members.deleted_at')
+            ->whereNotExists(fn ($x) => $x->select(DB::raw(1))->from('funeral_memberships')->whereColumn('funeral_memberships.member_id', 'members.id'))
+            ->where(fn ($w) => $w->whereRaw("CONCAT(members.first_name, ' ', members.last_name) LIKE ?", [$like])
+                ->orWhereRaw("CONCAT_WS(' ', members.first_name, members.other_name, members.last_name) LIKE ?", [$like]))
+            ->orderBy('members.first_name')->orderBy('members.last_name')->limit($room)
+            ->get(['members.id', 'members.first_name', 'members.last_name', 'members.membership_status'])
+            ->map(fn ($r) => ['person' => (int) $r->id, 'name' => trim($r->first_name.' '.$r->last_name), 'status' => (string) $r->membership_status])->all();
+
+        return array_merge($records, $people);
     }
 
     private function find(int $id): ?object

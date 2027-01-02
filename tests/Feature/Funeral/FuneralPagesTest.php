@@ -63,6 +63,8 @@ class FuneralPagesTest extends TestCase
             'funeral.start' => ['post', ['membership' => $this->holding->id], 'manage funeral'],
             'funeral.levies.preview' => ['get', ['membership' => $this->holding->id], 'manage funeral'],
             'funeral.levies.confirm' => ['post', ['membership' => $this->holding->id], 'manage funeral'],
+            'funeral.enrol.preview' => ['get', [], 'manage funeral'],
+            'funeral.enrol.store' => ['post', [], 'manage funeral'],
         ];
     }
 

@@ -35,8 +35,8 @@
                         <tbody>
                         @foreach($results as $r)
                             <tr>
-                                <td>{{ $r['no'] }}</td><td style="font-weight:600;">{{ $r['name'] }}</td><td>{{ $r['status'] }}</td>
-                                <td><a href="{{ route('funeral.record', ['m' => $r['id']]) }}" class="btn-outline btn-sm">Select</a></td>
+                                <td>{{ $r['no'] ?? '—' }}</td><td style="font-weight:600;">{{ $r['name'] }}</td><td>{{ $r['status'] }}</td>
+                                <td><a href="{{ isset($r['person']) ? route('funeral.record', ['person' => $r['person']]) : route('funeral.record', ['m' => $r['id']]) }}" class="btn-outline btn-sm">Select</a></td>
                             </tr>
                         @endforeach
                         </tbody>
@@ -50,6 +50,22 @@
 
 @if($notFound)
     <div style="{{ $notice }} background:#fef3c7; color:#92400e;">That member was not found.</div>
+@endif
+
+@if($person)
+<div class="card" style="margin-bottom:20px;">
+    <div class="card-header"><div class="card-title">{{ $person['name'] }}</div><span style="font-size:12px; color:#64748b;">{{ $person['status'] }}</span></div>
+    <div class="card-body">
+        @if(! $person['canEnrol'])
+            <div style="{{ $notice }} background:#fef3c7; color:#92400e; margin-bottom:0;">Not on the funeral list yet, or not linked. Ask the Funeral Officer to check.</div>
+        @elseif($person['deceased'])
+            <div style="{{ $notice }} background:#fee2e2; color:#991b1b; margin-bottom:0;">This member is marked Deceased and cannot be enrolled.</div>
+        @else
+            <div style="font-size:13px; color:#475569; margin-bottom:10px;">This church member has no funeral record yet.</div>
+            <a href="{{ route('funeral.enrol.preview', ['person' => $person['id']]) }}" class="btn-primary">Enrol in the funeral list</a>
+        @endif
+    </div>
+</div>
 @endif
 
 @if($member)

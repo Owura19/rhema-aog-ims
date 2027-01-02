@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FuneralController;
+use App\Http\Controllers\FuneralEnrolController;
 use App\Http\Controllers\FuneralReceiptController;
 use App\Http\Controllers\FuneralRecordController;
 use Illuminate\Support\Facades\Route;
@@ -39,5 +40,8 @@ Route::middleware(['no-store'])->prefix('funeral')->name('funeral.')->group(func
         Route::post('/{membership}/start', [FuneralController::class, 'setStart'])->whereNumber('membership')->name('start');
         Route::get('/{membership}/levies', [FuneralController::class, 'leviesPreview'])->whereNumber('membership')->name('levies.preview');
         Route::post('/{membership}/levies', [FuneralController::class, 'leviesConfirm'])->whereNumber('membership')->name('levies.confirm');
+        // Enrol a church member who has no funeral record (Stage 3b): a confirm screen, then the save.
+        Route::get('/enrol', [FuneralEnrolController::class, 'preview'])->name('enrol.preview');
+        Route::post('/enrol', [FuneralEnrolController::class, 'store'])->name('enrol.store');
     });
 });
