@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FuneralController;
+use App\Http\Controllers\FuneralRecordController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +15,12 @@ Route::middleware(['no-store'])->prefix('funeral')->name('funeral.')->group(func
         Route::get('/events', [FuneralController::class, 'events'])->name('events');
         Route::get('/arrears', [FuneralController::class, 'arrears'])->name('arrears');
         Route::get('/{membership}', [FuneralController::class, 'show'])->whereNumber('membership')->name('show');
+    });
+
+    // The record screen: "record funeral payments" alone (Finance Officers do not have "view funeral").
+    // Stage 4a only previews; there is deliberately no save route yet.
+    Route::middleware('permission:record funeral payments')->group(function () {
+        Route::get('/record', [FuneralRecordController::class, 'show'])->name('record');
     });
 
     Route::middleware('permission:manage funeral')->group(function () {
