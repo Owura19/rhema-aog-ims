@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FuneralController;
+use App\Http\Controllers\FuneralReceiptController;
 use App\Http\Controllers\FuneralRecordController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,9 +19,16 @@ Route::middleware(['no-store'])->prefix('funeral')->name('funeral.')->group(func
     });
 
     // The record screen: "record funeral payments" alone (Finance Officers do not have "view funeral").
-    // Stage 4a only previews; there is deliberately no save route yet.
+    // Saving also checks funeral.recording_enabled inside the controller, so a switched-off system writes nothing.
     Route::middleware('permission:record funeral payments')->group(function () {
         Route::get('/record', [FuneralRecordController::class, 'show'])->name('record');
+        Route::post('/record', [FuneralRecordController::class, 'store'])->name('record.store');
+    });
+
+    // A receipt opens for anyone who records, manages or views funeral. The id is looked up inside the controller so that
+    // a forbidden role gets 403 for any id and never learns whether a receipt exists.
+    Route::middleware('permission:record funeral payments|manage funeral|view funeral')->group(function () {
+        Route::get('/receipts/{receiptId}', [FuneralReceiptController::class, 'show'])->whereNumber('receiptId')->name('receipts.show');
     });
 
     Route::middleware('permission:manage funeral')->group(function () {

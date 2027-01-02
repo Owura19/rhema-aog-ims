@@ -56,6 +56,8 @@ class FuneralPagesTest extends TestCase
             'funeral.link' => ['post', ['membership' => $this->holding->id], 'manage funeral'],
             'funeral.unlink' => ['post', ['membership' => $this->linked->id], 'manage funeral'],
             'funeral.record' => ['get', [], 'record funeral payments'],
+            'funeral.record.store' => ['post', [], 'record funeral payments'],
+            'funeral.receipts.show' => ['get', ['receiptId' => 1], 'record funeral payments|manage funeral|view funeral'],
             'funeral.withdraw' => ['post', ['membership' => $this->holding->id], 'manage funeral'],
             'funeral.reinstate' => ['post', ['membership' => $this->holding->id], 'manage funeral'],
             'funeral.start' => ['post', ['membership' => $this->holding->id], 'manage funeral'],

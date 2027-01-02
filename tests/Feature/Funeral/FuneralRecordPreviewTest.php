@@ -14,7 +14,8 @@ use Tests\TestCase;
 
 /**
  * /funeral/record (Stage 4a): find a member, see what they owe by month, and PREVIEW how a typed amount would be split.
- * Nothing is saved; there is no save route. record funeral payments alone opens it. "Today" is 15 Jan 2027.
+ * With the recording switch OFF (tested here) nothing is saved and no Save button shows; the switch-ON save is tested in
+ * FuneralReceiptSaveTest. record funeral payments alone opens it. "Today" is 15 Jan 2027.
  */
 class FuneralRecordPreviewTest extends TestCase
 {
@@ -25,6 +26,7 @@ class FuneralRecordPreviewTest extends TestCase
     {
         parent::setUp();
         Carbon::setTestNow('2027-01-15 10:00:00');
+        config(['funeral.recording_enabled' => false]);      // a local .env may switch it on; these tests are about the switched-off screen
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
@@ -95,15 +97,18 @@ class FuneralRecordPreviewTest extends TestCase
         $this->assertStringContainsString('no-store', (string) $this->page()->headers->get('Cache-Control'));
     }
 
-    public function test_the_route_is_guarded_by_record_funeral_payments_alone_and_there_is_no_save_route(): void
+    public function test_the_route_is_guarded_by_record_funeral_payments_alone_and_the_only_save_route_is_the_guarded_post(): void
     {
         $route = Route::getRoutes()->getByName('funeral.record');
         $this->assertContains('permission:record funeral payments', $route->gatherMiddleware());
         $this->assertNotContains('permission:view funeral', $route->gatherMiddleware());
         $this->assertSame(['GET', 'HEAD'], $route->methods());
 
-        $recordRoutes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'record'))->map(fn ($r) => $r->methods()[0].' '.$r->uri())->values()->all();
-        $this->assertSame(['GET funeral/record'], $recordRoutes);      // nothing that saves: no POST, PUT or DELETE
+        $recordRoutes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'record'))->map(fn ($r) => $r->methods()[0].' '.$r->uri())->sort()->values()->all();
+        $this->assertSame(['GET funeral/record', 'POST funeral/record'], $recordRoutes);      // the one save route; no PUT or DELETE
+        $store = Route::getRoutes()->getByName('funeral.record.store');
+        $this->assertContains('permission:record funeral payments', $store->gatherMiddleware());
+        $this->assertNotContains('permission:view funeral', $store->gatherMiddleware());
     }
 
     // ── finding a member ────────────────────────────────────────────────────
@@ -385,7 +390,7 @@ class FuneralRecordPreviewTest extends TestCase
             ->assertSee('value="CASH"', false)->assertSee('value="MOBILE_MONEY" selected', false)->assertSee('value="BANK_TRANSFER"', false);
     }
 
-    public function test_the_page_never_offers_a_way_to_save(): void
+    public function test_with_the_switch_off_the_page_offers_no_way_to_save(): void
     {
         $m = $this->owing();
 
@@ -399,6 +404,24 @@ class FuneralRecordPreviewTest extends TestCase
             }
         }
         $this->assertStringContainsString('Recording is not switched on yet', $html);
+        $this->assertStringNotContainsString('Save payment', $html);
+        $this->assertStringNotContainsString('name="form_token"', $html);
+    }
+
+    public function test_with_the_switch_on_the_valid_preview_offers_a_save_form_and_the_wording_changes(): void
+    {
+        config(['funeral.recording_enabled' => true]);
+        $m = $this->owing();
+
+        $html = $this->previewOf($m, '10')->assertOk()->assertDontSee('Recording is not switched on yet')->assertDontSee('Nothing you enter here is saved')->getContent();
+
+        $this->assertStringContainsString('Save payment', $html);
+        $this->assertStringContainsString('action="'.route('funeral.record.store').'"', $html);
+        foreach (['m', 'amount', 'date', 'method', 'notes', 'form_token', 'expected', '_token'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'"', $html, $field);
+        }
+        // An invalid preview (no amount) offers no Save button even with the switch on.
+        $this->assertStringNotContainsString('Save payment', $this->previewOf($m, '')->getContent());
     }
 
     // ── safety and cost ─────────────────────────────────────────────────────

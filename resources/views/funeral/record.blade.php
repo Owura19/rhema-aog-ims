@@ -12,7 +12,11 @@
 
 @section('content')
 <h2 style="font-size:20px; font-weight:700; color:#1e293b; margin-bottom:12px;">Record funeral dues</h2>
+@if($recordingEnabled)
+<div style="{{ $notice }} background:#eff6ff; color:#1e40af;">Check the split below. Nothing is saved until you press the Save button under it.</div>
+@else
 <div style="{{ $notice }} background:#eff6ff; color:#1e40af;">This is a preview. It shows how an amount would be split across months. Nothing you enter here is saved.</div>
+@endif
 
 <div class="card" style="margin-bottom:20px;">
     <div class="card-header"><div class="card-title">Find a member</div></div>
@@ -138,7 +142,21 @@
             @endphp
             <div style="font-size:13px; color:#475569; margin:10px 0;">Pays {{ $mon($preview['first']) }}{{ $preview['first'] !== $preview['last'] ? ' to '.$mon($preview['last']) : '' }}.
                 Unpaid months left after this payment: {{ $left }}.</div>
-            <div style="{{ $notice }} background:#f1f5f9; color:#475569; margin-bottom:0;">Recording is not switched on yet. Nothing has been saved.</div>
+            @if($recordingEnabled)
+                <form method="POST" action="{{ route('funeral.record.store') }}">
+                    @csrf
+                    <input type="hidden" name="m" value="{{ $member['id'] }}">
+                    <input type="hidden" name="amount" value="{{ $form['amount'] }}">
+                    <input type="hidden" name="date" value="{{ $form['date'] }}">
+                    <input type="hidden" name="method" value="{{ $form['method'] }}">
+                    <input type="hidden" name="notes" value="{{ $form['notes'] }}">
+                    <input type="hidden" name="form_token" value="{{ $preview['token'] }}">
+                    <input type="hidden" name="expected" value="{{ $preview['fingerprint'] }}">
+                    <button type="submit" class="btn-primary" onclick="this.disabled=true; this.form.submit();">Save payment</button>
+                </form>
+            @else
+                <div style="{{ $notice }} background:#f1f5f9; color:#475569; margin-bottom:0;">Recording is not switched on yet. Nothing has been saved.</div>
+            @endif
         @endif
     </div>
 </div>

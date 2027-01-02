@@ -5,15 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\FuneralMembership;
 use App\Services\Funeral\FuneralDuesAllocator;
 use App\Services\Funeral\FuneralDuesRates;
+use App\Services\Funeral\FuneralReceiptRecorder;
+use App\Services\Funeral\FuneralRecordRefused;
 use App\Services\Funeral\FuneralStanding;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
- * The record screen (Stage 4a): find a funeral member, see what they owe by month, and PREVIEW how a typed amount
- * would be split across months. Nothing is saved, and there is no save route. Gated on "record funeral payments" alone,
+ * The record screen: find a funeral member, see what they owe by month, and PREVIEW how a typed amount would be split
+ * across months. With funeral.recording_enabled ON the preview carries a Save button (store()); OFF it saves nothing
+ * and the POST refuses too. Gated on "record funeral payments" alone,
  * so it shows only what is needed to take a payment: funeral no., name (as the Funeral pages show it), standing, the
  * unpaid months and the form. No phone, no history, and no link to a Funeral page unless the user may open it.
  */
@@ -52,6 +57,7 @@ class FuneralRecordController extends Controller
 
         return view('funeral.record', [
             'q' => $q, 'results' => $results, 'member' => $member, 'notFound' => $notFound, 'preview' => $preview, 'form' => $form,
+            'recordingEnabled' => (bool) config('funeral.recording_enabled'),
             'dateMin' => $earliest, 'dateMax' => $today, 'methods' => FuneralDuesAllocator::METHODS,
             // A link to the membership page only for someone who can open it AND use the fix forms there.
             'canFix' => $canManage && $request->user()->can('view funeral'),
@@ -97,7 +103,49 @@ class FuneralRecordController extends Controller
             $errors['amount'] = $split['error'];
         }
 
-        return [$member, $split + ['errors' => $errors, 'valid' => $errors === []]];
+        $valid = $errors === [];
+        // A one-use token (a double click makes one receipt) and a fingerprint of the split shown (a changed split is refused).
+        $stamp = $valid ? ['token' => Str::random(40), 'fingerprint' => FuneralReceiptRecorder::fingerprint((int) $row->id, $split['lines'])] : [];
+
+        return [$member, $split + ['errors' => $errors, 'valid' => $valid] + $stamp];
+    }
+
+    /** Save what was previewed. Every refusal goes back to the preview with what was typed and saves nothing. */
+    public function store(Request $request, FuneralReceiptRecorder $recorder): RedirectResponse
+    {
+        $typed = fn (string $key): string => is_scalar($request->input($key)) ? (string) $request->input($key) : '';
+        $back = ['m' => $typed('m'), 'amount' => $typed('amount'), 'date' => $typed('date'), 'method' => $typed('method'), 'notes' => mb_substr($typed('notes'), 0, 500), 'preview' => 1];
+        $refuse = fn (string $message) => redirect()->route('funeral.record', $back)->with('error', $message);
+
+        if (! config('funeral.recording_enabled')) {
+            return $refuse('Recording is not switched on yet.');
+        }
+        $id = $typed('m');
+        if ($id === '' || ! ctype_digit($id) || strlen($id) > 10) {
+            return $refuse('Choose the member again.');
+        }
+        if (! FuneralReceiptRecorder::validToken($request->input('form_token')) || $typed('expected') === '') {
+            return $refuse('This form is out of date. Preview the payment again, then save.');
+        }
+
+        try {
+            $result = $recorder->save([
+                'm' => (int) $id, 'amount' => $typed('amount'), 'date' => $typed('date'), 'method' => $typed('method'),
+                'notes' => $typed('notes'), 'form_token' => $typed('form_token'), 'expected' => $typed('expected'),
+            ], $request->user());
+        } catch (FuneralRecordRefused $e) {
+            return $refuse($e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $refuse('Something went wrong. Nothing was saved. Try again.');
+        }
+
+        $receipt = $result['receipt'];
+
+        return redirect()->route('funeral.receipts.show', $receipt->id)->with('success', $result['replayed']
+            ? 'Already recorded as '.$receipt->number.'. Nothing more was saved.'
+            : 'Payment recorded. Receipt '.$receipt->number.'.');
     }
 
     /** Pesewas held per period by completed rows, imported and recorded alike (the same sums FuneralStanding uses). */
